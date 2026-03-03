@@ -1,7 +1,5 @@
-# AI-based Polypharmacy Risk-aware Drug Recommender System
+# DDI Risk Analysis Application
 # Requirements
-#
-# QUICK START: Run ./setup.sh for full installation (includes Ollama LLM)
 
 # Core dependencies
 pandas>=1.5.0
@@ -12,28 +10,12 @@ networkx>=3.0.0
 # Machine Learning
 scikit-learn>=1.0.0
 
-# LLM Support (Local AI via Ollama)
-# Ollama is installed automatically by setup.sh
-# Or install manually:
-#   Linux/Mac: curl -fsSL https://ollama.com/install.sh | sh
-#   Then: ollama pull llama3
+# Web UI
+gradio>=4.0.0
 
-# Visualization (for publication figures)
+# Visualization
 matplotlib>=3.5.0
 seaborn>=0.12.0
 
 # Statistical analysis
 scipy>=1.9.0
-
-# Graph Neural Networks (optional)
-# Install with: pip install torch torch_geometric
-# torch>=2.0.0
-# torch_geometric>=2.3.0
-
-# PubMedBERT embeddings (optional)
-# transformers>=4.30.0
-
-# Development tools (optional)
-# pytest>=7.0.0
-# black>=22.0.0
-# flake8>=5.0.0

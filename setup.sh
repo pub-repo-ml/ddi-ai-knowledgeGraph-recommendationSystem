@@ -127,11 +127,11 @@ echo "========================================"
 echo "  Setup Complete!"
 echo "========================================"
 echo ""
-echo "To start the DDI Assistant GUI:"
+echo "To start the DDI Analysis Web Application:"
 echo "  source .venv/bin/activate"
-echo "  python ddi_chat_gui.py"
+echo "  python ddi_app.py"
 echo ""
-echo "Then open: http://localhost:8080"
+echo "Then open: http://localhost:7860"
 echo ""
 
 if command -v ollama &> /dev/null; then
@@ -142,7 +142,7 @@ if command -v ollama &> /dev/null; then
         echo "LLM Model: Not downloaded. Run: ollama pull llama3"
     fi
 else
-    echo "Ollama Status: Not installed (chat will use template responses)"
+    echo "Ollama Status: Not installed (LLM chat features disabled)"
     echo "To install later: curl -fsSL https://ollama.com/install.sh | sh"
 fi
 
