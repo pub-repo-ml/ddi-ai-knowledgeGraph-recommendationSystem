@@ -69,30 +69,32 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
         background: var(--gray-1) !important;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     }
-    .main { max-width: 100% !important; padding: 20px 30px !important; }
+    .main { max-width: 100% !important; padding: 12px 20px !important; }
     .contain, .wrap { max-width: 100% !important; }
     
     /* Section title cards */
     .section-title { 
-        display: block !important;
-        font-size: 13px !important; 
-        font-weight: 700 !important; 
-        color: var(--white) !important;
+        display: inline-block !important;
+        font-size: 16px !important; 
+        font-weight: 800 !important; 
+        color: #FFFFFF !important;
         text-transform: uppercase;
-        letter-spacing: 1px;
-        margin-bottom: 20px !important; 
-        padding: 12px 18px !important;
-        background: linear-gradient(135deg, #5AC8FA 0%, #AF52DE 100%) !important;
-        border-radius: 10px !important;
-        box-shadow: 0 3px 10px rgba(90,200,250,0.3) !important;
+        letter-spacing: 2px;
+        margin-bottom: 10px !important; 
+        padding: 10px 20px !important;
+        background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 50%, #FFC857 100%) !important;
+        border-radius: 8px !important;
+        box-shadow: 0 4px 12px rgba(255,107,107,0.35) !important;
+        text-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 0 1px rgba(0,0,0,0.2) !important;
+        -webkit-font-smoothing: antialiased !important;
     }
     
     /* Clean buttons */
     .gr-button {
         border-radius: 10px !important;
         font-weight: 600 !important;
-        font-size: 14px !important;
-        padding: 10px 20px !important;
+        font-size: 16px !important;
+        padding: 12px 24px !important;
     }
     .gr-button-primary {
         background: var(--blue) !important;
@@ -109,8 +111,8 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
         border: 1px solid var(--red) !important;
     }
     button[size="lg"] {
-        padding: 14px 28px !important;
-        font-size: 15px !important;
+        padding: 16px 32px !important;
+        font-size: 18px !important;
     }
     
     /* Form inputs */
@@ -122,6 +124,13 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
     .gr-textbox:focus-within, .gr-dropdown:focus-within {
         border-color: var(--blue) !important;
     }
+    .gr-textbox textarea, .gr-textbox input, .gr-dropdown select {
+        font-size: 18px !important;
+    }
+    label, .gr-form label, .gr-textbox label {
+        font-size: 18px !important;
+        font-weight: 600 !important;
+    }
     
     /* Three-column panels - remove Gradio default boxes */
     .column-panel,
@@ -129,15 +138,24 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
     .gradio-column,
     [class*="column"],
     .gr-row > div,
-    .gr-block { 
+    .gr-block,
+    .gr-group,
+    .gr-box,
+    .gr-panel,
+    .gr-form,
+    .block,
+    .form,
+    .panel { 
         background: transparent !important;
         box-shadow: none !important;
         border: none !important;
         border-radius: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }
     /* Keep padding on main columns only */
     .gr-row > div {
-        padding: 0 12px !important;
+        padding: 0 8px !important;
     }
     .gr-row > div:first-child {
         padding-left: 0 !important;
@@ -149,7 +167,7 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
     /* Collapsible sections */
     details { 
         background: #f8f9fa;
-        padding: 14px 18px; 
+        padding: 16px 20px; 
         border-radius: 12px; 
         margin: 12px 0; 
         border: 1px solid var(--gray-2);
@@ -162,7 +180,7 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
         cursor: pointer; 
         font-weight: 600; 
         color: var(--blue);
-        font-size: 14px;
+        font-size: 20px;
         list-style: none;
     }
     details summary::-webkit-details-marker { display: none; }
@@ -178,27 +196,27 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
     .chatbot [data-testid="bot"], .chatbot [data-testid="user"],
     .chatbot .prose, .chatbot .prose p, .chatbot .prose span,
     .chatbot .markdown, .chatbot .markdown p {
-        font-size: 10px !important;
-        line-height: 1.35 !important;
+        font-size: 19px !important;
+        line-height: 1.6 !important;
         font-weight: 400 !important;
         font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif !important;
     }
     .chatbot .message {
         border-radius: 18px !important;
-        padding: 6px 10px !important;
+        padding: 14px 18px !important;
         max-width: 85% !important;
     }
     .chatbot .user, .chatbot .user p, .chatbot [data-testid="user"] {
         background: linear-gradient(135deg, #5AC8FA 0%, #AF52DE 100%) !important;
         color: white !important;
-        font-size: 10px !important;
+        font-size: 19px !important;
         font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif !important;
     }
     .chatbot .bot, .chatbot .bot p, .chatbot [data-testid="bot"] {
         background: var(--white) !important;
         border: 1px solid var(--gray-2) !important;
         color: #1D1D1F !important;
-        font-size: 10px !important;
+        font-size: 19px !important;
         font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif !important;
     }
     
@@ -206,9 +224,9 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
     table { 
         width: 100%; 
         border-collapse: collapse;
-        font-size: 13px;
-        margin: 16px 0;
-        border-radius: 12px;
+        font-size: 14px;
+        margin: 12px 0;
+        border-radius: 10px;
         overflow: hidden;
         background: var(--white);
     }
@@ -216,14 +234,14 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
         background: #f8f9fa;
         font-weight: 600; 
         text-align: left;
-        padding: 12px 16px;
+        padding: 10px 12px;
         color: var(--blue);
-        font-size: 11px;
+        font-size: 12px;
         text-transform: uppercase;
         border-bottom: 2px solid var(--blue);
     }
     td { 
-        padding: 12px 16px; 
+        padding: 10px 12px; 
         border-bottom: 1px solid var(--gray-2);
     }
     tr:last-child td { border-bottom: none; }
@@ -232,13 +250,13 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
     .tab-nav {
         background: var(--gray-1) !important;
         border-radius: 8px !important;
-        padding: 3px !important;
+        padding: 4px !important;
     }
     .tab-nav button {
         font-weight: 600 !important;
-        font-size: 13px !important;
+        font-size: 15px !important;
         border-radius: 6px !important;
-        padding: 8px 16px !important;
+        padding: 10px 20px !important;
         border: none !important;
         background: transparent !important;
     }
@@ -256,22 +274,31 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
     
     /* Checkboxes */
     .gr-checkbox-group label {
-        font-size: 14px !important;
-        padding: 10px 14px !important;
+        font-size: 16px !important;
+        padding: 12px 16px !important;
         border-radius: 8px !important;
     }
     
     /* Typography */
     .markdown-text h3 {
-        font-size: 16px !important;
+        font-size: 22px !important;
         font-weight: 600 !important;
         margin-top: 20px !important;
         margin-bottom: 10px !important;
         color: var(--text) !important;
     }
     .markdown-text p {
+        font-size: 19px !important;
         line-height: 1.6 !important;
     }
+    /* Report HTML output */
+    .gr-html, .gr-html p, .gr-html div, .gr-html span {
+        font-size: 19px !important;
+        line-height: 1.6 !important;
+    }
+    .gr-html h2 { font-size: 26px !important; }
+    .gr-html h3 { font-size: 22px !important; }
+    .gr-html h4 { font-size: 20px !important; }
     
     /* Links */
     a { color: var(--blue) !important; text-decoration: none !important; }
@@ -407,15 +434,16 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
                     # Tab 3: Image Upload
                     with gr.Tab("Photo"):
                         image_input = gr.Image(
-                            label="Upload prescription or medication photo",
+                            label="",
                             type="pil",
                             height=240,
                             sources=["upload", "clipboard"],
                             show_download_button=False,
-                            show_share_button=False
+                            show_share_button=False,
+                            show_label=False
                         )
                         extract_image_btn = gr.Button("Extract Drugs from Photo", variant="secondary")
-                        image_status = gr.Markdown("*Upload or paste a photo of your prescription*")
+                        image_status = gr.Markdown("", visible=False)
                 
                 with gr.Row():
                     quick_check_btn = gr.Button("Validate", variant="primary")
@@ -439,24 +467,14 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
                         recheck_btn = gr.Button("Re-validate", variant="secondary", size="sm")
                         use_list_btn = gr.Button("Use List", variant="primary", size="sm")
                 
-                # Edit panel (shows after analysis for alternatives)
-                with gr.Accordion("Alternative Options", open=True, visible=False) as selection_panel:
-                    gr.Markdown("**Current medications**")
-                    current_drugs_check = gr.CheckboxGroup(choices=[], value=[], label="", interactive=True)
-                    gr.Markdown("**Suggested alternatives**")
-                    alternatives_check = gr.CheckboxGroup(choices=[], value=[], label="", interactive=True)
-                    
-                    reanalyze_btn = gr.Button("Re-analyze", variant="primary")
-                    selection_status = gr.Markdown("")
-                
                 analyze_btn = gr.Button("Analyze Interactions", variant="primary", size="lg")
             
             # COLUMN 2: Report
             with gr.Column(scale=3, min_width=400):
                 gr.Markdown("REPORT", elem_classes=["section-title"])
                 
-                report_output = gr.Markdown(
-                    value="*Enter medications and click Analyze Interactions*"
+                report_output = gr.HTML(
+                    value="<p><em>Enter medications and click Analyze Interactions</em></p>"
                 )
             
             # COLUMN 3: Chat Assistant
@@ -524,13 +542,19 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
         # Wrapper to use confirmed_drugs if available, else drug_input
         def analyze_with_fallback(confirmed, raw_input, progress=gr.Progress()):
             """Use confirmed drugs if available, otherwise use raw input"""
-            drugs_to_analyze = confirmed if confirmed and confirmed.strip() else raw_input
-            return analyze_ddi_fn(drugs_to_analyze, progress)
+            print(f"[DEBUG UI] analyze_with_fallback called")
+            print(f"[DEBUG UI] confirmed='{confirmed}', raw_input='{raw_input}'")
+            # Always use raw_input to avoid stale confirmed_drugs issues
+            drugs_to_analyze = raw_input if raw_input and raw_input.strip() else confirmed
+            print(f"[DEBUG UI] using: '{drugs_to_analyze}'")
+            result = analyze_ddi_fn(drugs_to_analyze, progress)
+            print(f"[DEBUG UI] Got result, report starts with: {result[:100] if result else 'EMPTY'}")
+            return result
         
         analyze_btn.click(
             analyze_with_fallback, 
             inputs=[confirmed_drugs, drug_input], 
-            outputs=[report_output, selection_panel, current_drugs_check, alternatives_check, selection_status], 
+            outputs=[report_output], 
             show_progress="full"
         )
         
@@ -541,11 +565,14 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
             show_progress="full"
         )
         
-        reanalyze_btn.click(
-            reanalyze_with_selection_fn,
-            inputs=[current_drugs_check, alternatives_check],
-            outputs=[report_output, selection_panel, current_drugs_check, alternatives_check, selection_status],
-            show_progress="full"
+        # Clear confirmed_drugs when user types new input (prevents stale data on second analysis)
+        def clear_confirmed_on_change(new_input):
+            return ""
+        
+        drug_input.change(
+            clear_confirmed_on_change,
+            inputs=[drug_input],
+            outputs=[confirmed_drugs]
         )
         
         # Narrative extraction handler
@@ -572,20 +599,16 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
                 "*Enter medications and click Validate to identify them*",  # preview_output
                 "",  # confirmed_drugs
                 gr.update(visible=False),  # edit_group
-                "*Enter medications and click Analyze Interactions*",  # report_output
+                "<p><em>Enter medications and click Analyze Interactions</em></p>",  # report_output
                 [],  # chatbot
-                gr.update(visible=False),  # selection_panel
-                gr.update(choices=[], value=[]),  # current_drugs_check
-                gr.update(choices=[], value=[]),  # alternatives_check
-                "",  # selection_status
                 "*Describe your medications in your own words*",  # narrative_status
-                "*Upload or paste a photo of your prescription*"  # image_status
+                ""  # image_status (hidden)
             )
         
         clear_btn.click(
             clear_all, 
             outputs=[drug_input, narrative_input, image_input, preview_output, confirmed_drugs, edit_group, report_output, chatbot,
-                     selection_panel, current_drugs_check, alternatives_check, selection_status, narrative_status, image_status]
+                     narrative_status, image_status]
         )
         
         send_btn.click(chat, inputs=[chat_input, chatbot, model_select], outputs=[chatbot, chat_input])

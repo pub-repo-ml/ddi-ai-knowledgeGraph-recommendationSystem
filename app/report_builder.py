@@ -57,9 +57,13 @@ def build_report(kg, llm, drugs, not_found, interactions, risk_level, risk_score
         sorted_interactions = sorted(interactions, 
             key=lambda x: severity_order.get(x.get('severity', '').lower().split()[0], 4))
         
-        report += f"\n\n### Interactions ({len(interactions)})\n"
-        report += "| Drug Pair | Severity | Effect |\n"
-        report += "|-----------|----------|--------|\n"
+        report += f"\n\n<h3>Interactions ({len(interactions)})</h3>\n"
+        report += """<table style="width:100%; border-collapse:collapse; margin:16px 0;">
+<thead><tr style="background:#f8f9fa; border-bottom:2px solid #007AFF;">
+<th style="padding:12px; text-align:left; color:#007AFF;">Drug Pair</th>
+<th style="padding:12px; text-align:left; color:#007AFF;">Severity</th>
+<th style="padding:12px; text-align:left; color:#007AFF;">Effect</th>
+</tr></thead><tbody>"""
         
         for i in sorted_interactions:
             d1 = i.get('drug1_name', i.get('drug1_id', '?')).title()
@@ -67,27 +71,31 @@ def build_report(kg, llm, drugs, not_found, interactions, risk_level, risk_score
             sev = i.get('severity', 'Unknown')
             sev_lower = sev.lower()
             
-            # Clean severity labels
+            # Clean severity labels with colors
             if 'contraindicated' in sev_lower:
-                sev_badge = "**Contraindicated**"
+                sev_badge = "<strong style='color:#FF3B30;'>Contraindicated</strong>"
             elif 'major' in sev_lower:
-                sev_badge = "**Major**"
+                sev_badge = "<strong style='color:#FF9500;'>Major</strong>"
             elif 'moderate' in sev_lower:
-                sev_badge = "Moderate"
+                sev_badge = "<span style='color:#FFCC00;'>Moderate</span>"
             else:
-                sev_badge = "Minor"
+                sev_badge = "<span style='color:#34C759;'>Minor</span>"
             
             desc = str(i.get('description', 'No description'))
             if len(desc) > 100:
                 desc = desc[:97] + "..."
             
-            report += f"| {d1} + {d2} | {sev_badge} | {desc} |\n"
+            report += f"<tr style='border-bottom:1px solid #E5E5EA;'><td style='padding:12px;'>{d1} + {d2}</td><td style='padding:12px;'>{sev_badge}</td><td style='padding:12px;'>{desc}</td></tr>\n"
+        
+        report += "</tbody></table>"
         
         # === Clinical Summary (Collapsible) ===
+        print("[REPORT] Generating clinical summary...")
         llm_summary = generate_llm_summary(
             llm, sorted_interactions, drug_names, risk_level, regimen_pri,
             resolved_drugs=drugs, shared_se=shared_se, shared_proteins=shared_proteins
         )
+        print(f"[REPORT] Summary done ({len(llm_summary)} chars)")
         report += f"""
 
 <details open>
@@ -97,7 +105,7 @@ def build_report(kg, llm, drugs, not_found, interactions, risk_level, risk_score
 
 </details>"""
     else:
-        report += f"\n\n### No Interactions Found\nNo known drug-drug interactions detected between {', '.join(drug_names)}."
+        report += f"\n\n<h3>No Interactions Found</h3><p>No known drug-drug interactions detected between {', '.join(drug_names)}.</p>"
     
     # === PRI RISK ASSESSMENT (collapsible) ===
     if regimen_pri and regimen_pri.get('drug_pris'):
@@ -107,7 +115,7 @@ def build_report(kg, llm, drugs, not_found, interactions, risk_level, risk_score
         if regimen_pri.get('highest_risk_drug'):
             highest = regimen_pri['highest_risk_drug']
             highest_pri = regimen_pri['max_pri']
-            pri_content += f"**Highest Risk:** {highest.title()} (PRI: {highest_pri:.3f})\n\n"
+            pri_content += f"<p><strong>Highest Risk:</strong> {highest.title()} (PRI: {highest_pri:.3f})</p>"
         
         # Summary counts
         high_count = regimen_pri.get('num_high_risk', 0)
@@ -118,18 +126,17 @@ def build_report(kg, llm, drugs, not_found, interactions, risk_level, risk_score
                 risk_counts.append(f"{high_count} High Risk")
             if med_count > 0:
                 risk_counts.append(f"{med_count} Medium Risk")
-            pri_content += f"{' | '.join(risk_counts)}\n\n"
+            pri_content += f"<p>{' | '.join(risk_counts)}</p>"
         
         # PRI details table
-        pri_content += """| Drug | PRI Score | Risk Level | Interactions | Severe |
-|------|-----------|------------|--------------|--------|"""
+        pri_content += """<table style="width:100%; border-collapse:collapse; margin:10px 0; font-size:13px;">
+<thead><tr style="background:#f8f9fa;"><th style="padding:8px; text-align:left;">Drug</th><th style="padding:8px;">PRI Score</th><th style="padding:8px;">Risk Level</th><th style="padding:8px;">Interactions</th><th style="padding:8px;">Severe</th></tr></thead><tbody>"""
         for drug_name, pri_data in regimen_pri['drug_pris'].items():
-            pri_content += f"\n| {drug_name.title()} | {pri_data['pri']:.3f} | {pri_data['risk_level']} | {pri_data['num_interactions']} | {pri_data['num_severe']} |"
+            pri_content += f"<tr style='border-bottom:1px solid #E5E5EA;'><td style='padding:8px;'>{drug_name.title()}</td><td style='padding:8px; text-align:center;'>{pri_data['pri']:.3f}</td><td style='padding:8px; text-align:center;'>{pri_data['risk_level']}</td><td style='padding:8px; text-align:center;'>{pri_data['num_interactions']}</td><td style='padding:8px; text-align:center;'>{pri_data['num_severe']}</td></tr>"
         
-        pri_content += """
-
-**Formula:** PRI = 0.25×Degree + 0.30×WeightedDegree + 0.20×Betweenness + 0.25×SeverityProfile
-**Thresholds:** High Risk (>0.5) • Medium Risk (0.3-0.5) • Lower Risk (<0.3)"""
+        pri_content += """</tbody></table>
+<p style="font-size:11px; color:#8E8E93;"><strong>Formula:</strong> PRI = 0.25×Degree + 0.30×WeightedDegree + 0.20×Betweenness + 0.25×SeverityProfile<br/>
+<strong>Thresholds:</strong> High Risk (&gt;0.5) • Medium Risk (0.3-0.5) • Lower Risk (&lt;0.3)</p>"""
         
         report += f"""
 
@@ -140,46 +147,13 @@ def build_report(kg, llm, drugs, not_found, interactions, risk_level, risk_score
 
 </details>"""
     
-    # === LLM-Generated Alternatives Recommendations (Collapsible) ===
-    if alternatives_map:
-        alternatives_text = generate_llm_alternatives(llm, alternatives_map, drug_names, interactions)
-        if alternatives_text:
-            report += f"""
-
-<details>
-<summary style="font-weight:600; font-size:15px; cursor:pointer; padding:12px 0;">Alternative Recommendations</summary>
-
-{alternatives_text}
-
-<details style="margin-top:12px;">
-<summary style="font-size:13px;">View ARS Score Details</summary>
-
-| Original Drug | Alternative | ARS Score | Severity Reduction | PRI Improvement |
-|---------------|-------------|-----------|-------------------|-----------------|"""
-            for orig, alts in alternatives_map.items():
-                if not alts:
-                    continue
-                for alt in alts[:3]:
-                    ars = alt.get('ars', 0)
-                    sev_red = alt.get('normalized_sev_red', 0) * 100
-                    pri_imp = alt.get('pri_improvement', 0) * 100
-                    alt_link = f"[{alt['name'].title()}](https://go.drugbank.com/drugs/{alt['drugbank_id']})"
-                    report += f"\n| {orig.title()} | {alt_link} | **{ars:.3f}** | {sev_red:.0f}% | {pri_imp:.1f}% |"
-            
-            report += """
-
-**ARS Formula:** ARS = 0.70×(Severity Reduction) + 0.30×(PRI Improvement)
-*Higher ARS scores indicate better alternatives that reduce both interaction severity and overall polypharmacy network risk.*
-
-</details>
-
-</details>"""
-    
     # === LLM-Generated Monitoring Recommendations (Collapsible) ===
     if interactions:
+        print("[REPORT] Generating monitoring recommendations...")
         monitoring_recommendations = generate_llm_monitoring(
             llm, interactions, drug_names, shared_se, shared_proteins
         )
+        print(f"[REPORT] Monitoring done ({len(monitoring_recommendations) if monitoring_recommendations else 0} chars)")
         if monitoring_recommendations:
             report += f"""
 
@@ -194,37 +168,35 @@ def build_report(kg, llm, drugs, not_found, interactions, risk_level, risk_score
     report += """
 
 <details>
-<summary>Drug Details</summary>
-
-| Drug | DrugBank ID |
-|------|-------------|"""
+<summary style="font-weight:600; font-size:15px; cursor:pointer; padding:12px 0;">Drug Details</summary>
+<table style="width:100%; border-collapse:collapse; margin:10px 0; font-size:13px;">
+<thead><tr style="background:#f8f9fa;"><th style="padding:8px; text-align:left;">Drug</th><th style="padding:8px; text-align:left;">DrugBank ID</th></tr></thead><tbody>"""
     for d in drugs:
         db_id = d.get('drugbank_id', 'N/A')
-        report += f"\n| {d.get('name', 'Unknown').title()} | [{db_id}](https://go.drugbank.com/drugs/{db_id}) |"
-    report += "\n\n</details>"
+        report += f"<tr style='border-bottom:1px solid #E5E5EA;'><td style='padding:8px;'>{d.get('name', 'Unknown').title()}</td><td style='padding:8px;'><a href='https://go.drugbank.com/drugs/{db_id}' target='_blank'>{db_id}</a></td></tr>"
+    report += "</tbody></table></details>"
     
     # === COLLAPSIBLE: Molecular (only if data exists) ===
     if shared_se or shared_proteins:
         report += """
 
 <details>
-<summary>Molecular Overlap</summary>
-
+<summary style="font-weight:600; font-size:15px; cursor:pointer; padding:12px 0;">Molecular Overlap</summary>
 """
         if shared_proteins:
             prots = [f"{name} ({data['gene']})" for name, data in list(shared_proteins.items())[:3]]
-            report += f"**Shared targets:** {', '.join(prots)}\n\n"
+            report += f"<p><strong>Shared targets:</strong> {', '.join(prots)}</p>"
         if shared_se:
             ses = [f"{name}" for name, _ in list(shared_se.items())[:5]]
-            report += f"**Overlapping side effects:** {', '.join(ses)}\n\n"
+            report += f"<p><strong>Overlapping side effects:</strong> {', '.join(ses)}</p>"
         report += "</details>"
     
     # === COMPACT FOOTER ===
     report += f"""
 
----
+<hr style="border:none; border-top:1px solid #E5E5EA; margin:20px 0;" />
 <p style="text-align:center; font-size:0.8em; color:#888;">
-Generated {datetime.now().strftime('%Y-%m-%d %H:%M')} • DrugBank • SIDER • UniProt<br/>
+Generated {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} • DrugBank • SIDER • UniProt<br/>
 <em>For educational purposes only — consult healthcare professionals</em>
 </p>
 """

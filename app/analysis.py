@@ -42,7 +42,6 @@ def identify_drugs_preview(drug_input, kg, identified_drugs, progress=gr.Progres
     identified_drugs["not_found"] = not_found
     
     total_found = len(found_drugs)
-    total_issues = len(suggestions) + len(not_found)
     
     # === Build compact preview ===
     preview = "## Drug Identification\n\n"
@@ -77,18 +76,6 @@ def identify_drugs_preview(drug_input, kg, identified_drugs, progress=gr.Progres
     if not_found:
         preview += f"### Not Found: `{', '.join(not_found)}`\n\n"
         preview += "Try using generic drug names instead of brand names, or check spelling.\n\n"
-    
-    # Next step guidance
-    preview += "---\n\n"
-    if total_found >= 2:
-        preview += f"**Ready!** {total_found} drugs confirmed. Click **'Generate Comprehensive Report'** to check interactions"
-        if total_issues > 0:
-            preview += f" (or fix the {total_issues} unmatched term(s) above first)"
-        preview += ".\n"
-    elif total_found == 1:
-        preview += "Only 1 drug confirmed — enter at least 2 drugs to analyze interactions.\n"
-    else:
-        preview += "No drugs identified. Check spelling or try generic names (e.g., 'acetaminophen' instead of 'Tylenol').\n"
     
     # Build confirmed list for editing
     confirmed_list = ", ".join([d[1] for d in found_drugs])
@@ -252,12 +239,10 @@ def extract_drugs_from_image(image, kg, progress=gr.Progress()):
 
 def analyze_ddi(drug_input, kg, llm, current_analysis, identified_drugs, progress=gr.Progress()):
     """Analyze drug interactions and find safer alternatives"""
+    print(f"[DEBUG] analyze_ddi started with input: {drug_input}")
     
     if not drug_input or not drug_input.strip():
-        return (
-            "Please enter drug names separated by commas, + signs, or newlines\n\n**Examples:**\n- `warfarin, aspirin, ibuprofen`\n- `Warfarin + Aspirin`\n- `sildenafil + nitroglycerin`",
-            gr.update(visible=False), gr.update(), gr.update(), ""
-        )
+        return "<p>Please enter drug names separated by commas, + signs, or newlines</p><p><strong>Examples:</strong></p><ul><li><code>warfarin, aspirin, ibuprofen</code></li><li><code>Warfarin + Aspirin</code></li><li><code>sildenafil + nitroglycerin</code></li></ul>"
     
     # Load KG if needed
     progress(0.1, desc="Loading Knowledge Graph...")
@@ -270,19 +255,18 @@ def analyze_ddi(drug_input, kg, llm, current_analysis, identified_drugs, progres
     
     if len(found_drugs) < 2:
         # Not enough drugs - show preview instead
-        preview = "**Need at least 2 identified drugs for interaction analysis.**\n\n"
-        preview += "---\n\n"
+        preview = "<p><strong>Need at least 2 identified drugs for interaction analysis.</strong></p><hr/>"
         if found_drugs:
-            preview += f"Found: {', '.join([d[1] for d in found_drugs])}\n\n"
+            preview += f"<p>Found: {', '.join([d[1] for d in found_drugs])}</p>"
         if suggestions:
-            preview += "**Did you mean:**\n"
+            preview += "<p><strong>Did you mean:</strong></p><ul>"
             for input_name, matches in suggestions.items():
                 top_match = matches[0]
-                preview += f"- `{input_name}` -> **{top_match[0]}** ({int(top_match[1]*100)}% match)\n"
-            preview += "\n*Edit your input with the correct spelling and try again.*\n\n"
+                preview += f"<li><code>{input_name}</code> → <strong>{top_match[0]}</strong> ({int(top_match[1]*100)}% match)</li>"
+            preview += "</ul><p><em>Edit your input with the correct spelling and try again.</em></p>"
         if not_found:
-            preview += f"Not found: {', '.join(not_found)}\n"
-        return (preview, gr.update(visible=False), gr.update(), gr.update(), "")
+            preview += f"<p>Not found: {', '.join(not_found)}</p>"
+        return preview
     
     # Resolve confirmed drugs
     progress(0.3, desc="Resolving drug data...")
@@ -291,7 +275,7 @@ def analyze_ddi(drug_input, kg, llm, current_analysis, identified_drugs, progres
     
     if not resolved:
         input_drugs = kg.parse_drug_input(drug_input)
-        return (f"No drugs found in database: {', '.join(input_drugs)}", gr.update(visible=False), gr.update(), gr.update(), "")
+        return f"<p>No drugs found in database: {', '.join(input_drugs)}</p>"
     
     # Get drug IDs
     drug_ids = [d.get('drugbank_id', '') for d in resolved if d.get('drugbank_id')]
@@ -379,33 +363,17 @@ def analyze_ddi(drug_input, kg, llm, current_analysis, identified_drugs, progres
     
     # Build comprehensive report with PRI/ARS metrics
     progress(0.9, desc="Generating report...")
+    print(f"[DEBUG] Building report with {len(resolved)} drugs, {len(interactions)} interactions")
     report = build_report(
         kg, llm, resolved, not_found_final, interactions, risk_level, risk_score, counts, 
         shared_se, shared_proteins, alternatives_map, regimen_pri
     )
+    print(f"[DEBUG] Report built, length: {len(report)}")
     current_analysis["report"] = report
-    
-    # Prepare checkbox choices for drug selection panel
-    current_drug_names = [d.get('name', '').title() for d in resolved]
-    
-    # Collect all alternative names (flatten)
-    alt_choices = []
-    for original_drug, alts in alternatives_map.items():
-        for alt in alts[:3]:  # Top 3 alternatives per drug
-            alt_name = alt['name'].title()
-            if alt_name not in alt_choices and alt_name.lower() not in [d.lower() for d in current_drug_names]:
-                alt_choices.append(f"{alt_name} (replaces {original_drug.title()})")
     
     progress(1.0, desc="Complete")
     
-    # Return: report, selection panel visibility, current drugs checkbox, alternatives checkbox
-    return (
-        report,
-        gr.update(visible=True),  # selection_panel
-        gr.update(choices=current_drug_names, value=current_drug_names),  # current_drugs_check (all selected)
-        gr.update(choices=alt_choices, value=[]),  # alternatives_check (none selected)
-        ""  # selection_status
-    )
+    return report
 
 
 def reanalyze_with_selection(kept_drugs, added_alts, kg, llm, current_analysis, identified_drugs, progress=gr.Progress()):

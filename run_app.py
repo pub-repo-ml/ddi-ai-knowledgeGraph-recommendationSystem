@@ -39,9 +39,11 @@ def initialize():
     
     print("Initializing DDI Risk Analyzer...")
     
-    # Initialize knowledge graph
+    # Initialize and load knowledge graph
     print("Loading knowledge graph...")
     kg = KnowledgeGraph()
+    load_result = kg.load()
+    print(f"Knowledge graph: {load_result}")
     
     # Initialize LLM client
     print("Initializing LLM client...")
@@ -79,8 +81,14 @@ def extract_drugs_from_image_fn(image, progress=gr.Progress()):
 
 def analyze_ddi_fn(drugs_text, progress=gr.Progress()):
     """Wrapper for analyze_ddi"""
-    global chat_assistant
-    result = analyze_ddi(drugs_text, kg, llm, current_analysis, identified_drugs, progress)
+    global chat_assistant, current_analysis, identified_drugs
+    print(f"\n[DEBUG] analyze_ddi_fn called with: {drugs_text}")
+    # Clear previous analysis state
+    current_analysis.clear()
+    identified_drugs.clear()
+    print(f"[DEBUG] State cleared, calling analyze_ddi...")
+    report = analyze_ddi(drugs_text, kg, llm, current_analysis, identified_drugs, progress)
+    print(f"[DEBUG] analyze_ddi returned, report length: {len(report) if report else 0}")
     # Reset chat assistant with new analysis
     chat_assistant = NaturalChatAssistant(kg, llm)
     # Update memory with analysis results
@@ -93,7 +101,8 @@ def analyze_ddi_fn(drugs_text, progress=gr.Progress()):
             alternatives=current_analysis.get("alternatives", {}),
             regimen_pri=current_analysis.get("regimen_pri", {})
         )
-    return result
+    print(f"[DEBUG] Returning report to UI")
+    return report
 
 
 def reanalyze_with_selection_fn(kept_drugs, added_alts, progress=gr.Progress()):

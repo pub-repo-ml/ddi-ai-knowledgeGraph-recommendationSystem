@@ -17,12 +17,13 @@ class LLMClient:
     
     DEFAULT_MODEL = "Llama3"
     
-    def generate(self, prompt, model_name=None):
+    def generate(self, prompt, model_name=None, timeout=45):
         import urllib.request
         if model_name is None:
             model_name = self.DEFAULT_MODEL
         model = self.MODELS.get(model_name, "llama3:latest")
         try:
+            print(f"[LLM] Calling {model} (timeout={timeout}s)...")
             data = json.dumps({
                 "model": model, "prompt": prompt, "stream": False,
                 "options": {"num_predict": 1500, "temperature": 0.3}
@@ -31,10 +32,12 @@ class LLMClient:
                 "http://localhost:11434/api/generate", data=data,
                 headers={"Content-Type": "application/json"}
             )
-            with urllib.request.urlopen(req, timeout=120) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 response = json.loads(resp.read().decode()).get('response', '')
+                print(f"[LLM] Response received ({len(response)} chars)")
                 return response.strip()
         except Exception as e:
+            print(f"[LLM] Error: {str(e)[:80]}")
             return f"[LLM Error: {str(e)[:50]}]"
 
 
