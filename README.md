@@ -17,6 +17,9 @@ A drug-drug interaction (DDI) analysis application that identifies potential ris
 - **Python 3.8+**
 - **4GB RAM minimum**
 - **Git** (for cloning the repository)
+- **Ollama + Llama3** (required for LLM chat features - runs locally)
+
+> **Note:** The LLM-powered chat and summary features require Ollama running locally with the Llama3 model. The application calls the Llama3 model via Ollama's local API (`http://localhost:11434`). Without Ollama, the core DDI analysis features still work, but AI chat will be unavailable.
 
 ---
 
@@ -233,9 +236,11 @@ This will:
 
 ---
 
-## Optional: LLM Chat Support (Ollama)
+## LLM Chat Support (Ollama + Llama3)
 
-For AI-powered chat features, install Ollama:
+> **Important:** The LLM features require Ollama running locally with the Llama3 model. The app communicates with Llama3 via Ollama's local REST API on port 11434. No cloud API keys are needed - everything runs on your machine.
+
+To enable AI-powered chat and clinical summary features, install Ollama:
 
 ### Linux
 
