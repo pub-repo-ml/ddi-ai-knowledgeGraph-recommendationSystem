@@ -38,8 +38,8 @@ sudo apt-get install -y python3 python3-pip python3-venv git tesseract-ocr
 
 ```bash
 # Clone the repository
-git clone https://github.com/pub-repo-ml/ddi-ai-knowledgeGraph-recommendationSystem.git
-cd ddi-ai-knowledgeGraph-recommendationSystem
+git clone https://github.com/nir-ML/App-DDIRecommendation.git
+cd App-DDIRecommendation
 
 # Create virtual environment
 python3 -m venv .venv
@@ -79,8 +79,8 @@ sudo dnf install -y python3 python3-pip git tesseract
 
 ```bash
 # Clone the repository
-git clone https://github.com/pub-repo-ml/ddi-ai-knowledgeGraph-recommendationSystem.git
-cd ddi-ai-knowledgeGraph-recommendationSystem
+git clone https://github.com/nir-ML/App-DDIRecommendation.git
+cd App-DDIRecommendation
 
 # Create virtual environment
 python3 -m venv .venv
@@ -128,8 +128,8 @@ brew install python tesseract git
 
 ```bash
 # Clone the repository
-git clone https://github.com/pub-repo-ml/ddi-ai-knowledgeGraph-recommendationSystem.git
-cd ddi-ai-knowledgeGraph-recommendationSystem
+git clone https://github.com/nir-ML/App-DDIRecommendation.git
+cd App-DDIRecommendation
 
 # Create virtual environment
 python3 -m venv .venv
@@ -178,8 +178,8 @@ Open **Command Prompt** or **PowerShell**:
 
 ```cmd
 # Clone the repository
-git clone https://github.com/pub-repo-ml/ddi-ai-knowledgeGraph-recommendationSystem.git
-cd ddi-ai-knowledgeGraph-recommendationSystem
+git clone https://github.com/nir-ML/App-DDIRecommendation.git
+cd App-DDIRecommendation
 
 # Create virtual environment
 python -m venv .venv
@@ -219,8 +219,8 @@ Open your browser to: **http://localhost:7860**
 For convenience, you can use the automated setup script:
 
 ```bash
-git clone https://github.com/pub-repo-ml/ddi-ai-knowledgeGraph-recommendationSystem.git
-cd ddi-ai-knowledgeGraph-recommendationSystem
+git clone https://github.com/nir-ML/App-DDIRecommendation.git
+cd App-DDIRecommendation
 chmod +x setup.sh
 ./setup.sh
 ```
