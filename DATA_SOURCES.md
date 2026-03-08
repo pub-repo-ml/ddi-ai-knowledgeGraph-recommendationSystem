@@ -29,8 +29,8 @@ That's it! The application will build the knowledge graph automatically.
 |------|-------|
 | **Source** | https://go.drugbank.com/releases/latest |
 | **License** | Academic (free) / Commercial (paid) |
-| **Included in repo** | ❌ No |
-| **Required** | ✅ Yes |
+| **Included in repo** | No |
+| **Required** | Yes |
 
 **How to obtain:**
 
@@ -56,7 +56,7 @@ That's it! The application will build the knowledge graph automatically.
 |------|-------|
 | **Source** | FDA Adverse Event Reporting System |
 | **License** | Public Domain (US Government work) |
-| **Included in repo** | ✅ Yes |
+| **Included in repo** | Yes |
 | **File** | `external_data/faers_comprehensive_reports.json` |
 
 This file contains adverse event reports for common cardiovascular drugs, compiled from the FDA's public FAERS database. It's used to enrich the knowledge graph with real-world adverse event data.
@@ -67,7 +67,7 @@ This file contains adverse event reports for common cardiovascular drugs, compil
 |------|-------|
 | **Source** | Clinical guidelines, FDA communications |
 | **License** | Public Domain |
-| **Included in repo** | ✅ Yes |
+| **Included in repo** | Yes |
 | **File** | `external_data/high_risk_drug_classes_reference.json` |
 
 Reference data about high-risk drug categories (QT-prolonging drugs, narrow therapeutic index drugs, etc.) compiled from public clinical sources.
@@ -84,7 +84,7 @@ The following data sources can enhance the application but are not required:
 |------|-------|
 | **Source** | http://ddinter.scbdd.com/ |
 | **License** | CC BY-NC-SA 4.0 |
-| **Required** | ❌ No |
+| **Required** | No |
 
 Additional drug-drug interaction data for validation.
 
@@ -94,7 +94,7 @@ Additional drug-drug interaction data for validation.
 |------|-------|
 | **Source** | http://sideeffects.embl.de/ |
 | **License** | Creative Commons |
-| **Required** | ❌ No |
+| **Required** | No |
 
 Additional side effect data.
 
@@ -203,9 +203,9 @@ When using these data sources in publications:
 
 | Component | License | Redistribution |
 |-----------|---------|----------------|
-| This application code | Research/Educational | ✅ Yes |
-| DrugBank data | Academic/Commercial | ❌ No |
-| FAERS data | Public Domain | ✅ Yes |
-| Reference data | Public Domain | ✅ Yes |
+| This application code | Research/Educational | Yes |
+| DrugBank data | Academic/Commercial | No |
+| FAERS data | Public Domain | Yes |
+| Reference data | Public Domain | Yes |
 
 By design, this repository contains only code and public domain data, ensuring compliance with all data licensing requirements.

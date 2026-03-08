@@ -155,7 +155,7 @@ class SeverityClassifier(BaseModule):
                     'vectorizer': self.vectorizer,
                     'label_encoder': self.label_encoder
                 }, f)
-            print(f"💾 [{self.name}] Model saved to {path}")
+            print(f"[OK] [{self.name}] Model saved to {path}")
     
     def validate_input(self, input_data: Dict[str, Any]) -> tuple:
         """Validate input contains interactions"""

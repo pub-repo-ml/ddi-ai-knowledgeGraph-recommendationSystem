@@ -136,36 +136,36 @@ class CardioKnowledgeGraphBuilder:
     
     def load_reference_data(self):
         """Load shareable reference data files (FAERS, high-risk drug classes)"""
-        print("📚 Loading reference data...")
+        print("Loading reference data...")
         
         # Load FAERS adverse event data (public domain - FDA)
         if self.faers_path.exists():
             try:
                 with open(self.faers_path, 'r') as f:
                     self.faers_data = json.load(f)
-                print(f"  ✓ FAERS data: {len(self.faers_data)} drug profiles")
+                print(f"  [OK] FAERS data: {len(self.faers_data)} drug profiles")
             except Exception as e:
-                print(f"  ⚠ Could not load FAERS data: {e}")
+                print(f"  [WARN] Could not load FAERS data: {e}")
         else:
-            print(f"  ⚠ FAERS data not found at {self.faers_path}")
+            print(f"  [WARN] FAERS data not found at {self.faers_path}")
         
         # Load high-risk drug classes reference
         if self.high_risk_path.exists():
             try:
                 with open(self.high_risk_path, 'r') as f:
                     self.high_risk_classes = json.load(f)
-                print(f"  ✓ High-risk drug classes reference loaded")
+                print(f"  [OK] High-risk drug classes reference loaded")
             except Exception as e:
-                print(f"  ⚠ Could not load high-risk classes: {e}")
+                print(f"  [WARN] Could not load high-risk classes: {e}")
         else:
-            print(f"  ⚠ High-risk classes not found at {self.high_risk_path}")
+            print(f"  [WARN] High-risk classes not found at {self.high_risk_path}")
     
     def build_atc_lookup(self):
         """
         First pass: Build ATC lookup dictionary for all drugs.
         This is needed to classify DDI partners during second pass.
         """
-        print(f"\n📖 Building ATC lookup from: {self.xml_path}")
+        print(f"\nBuilding ATC lookup from: {self.xml_path}")
         
         if not os.path.exists(self.xml_path):
             raise FileNotFoundError(f"DrugBank XML not found: {self.xml_path}")
@@ -240,7 +240,7 @@ class CardioKnowledgeGraphBuilder:
                         pass
         
         self.stats['total_drugs'] = drug_count
-        print(f"  ✓ ATC lookup built: {drug_count:,} drugs")
+        print(f"  [OK] ATC lookup built: {drug_count:,} drugs")
         
         # Count cardiovascular and antithrombotic
         for drug_id, atc_codes in self.atc_lookup.items():
@@ -250,8 +250,8 @@ class CardioKnowledgeGraphBuilder:
             if is_antithrombotic:
                 self.stats['antithrombotic_drugs'] += 1
         
-        print(f"  ✓ Cardiovascular drugs (ATC C*): {self.stats['cardiovascular_drugs']:,}")
-        print(f"  ✓ Antithrombotic drugs (ATC B01*): {self.stats['antithrombotic_drugs']:,}")
+        print(f"  [OK] Cardiovascular drugs (ATC C*): {self.stats['cardiovascular_drugs']:,}")
+        print(f"  [OK] Antithrombotic drugs (ATC B01*): {self.stats['antithrombotic_drugs']:,}")
     
     def _parse_drug_element(self, elem, ns) -> Optional[Drug]:
         """Parse a single drug element from XML"""
@@ -415,7 +415,7 @@ class CardioKnowledgeGraphBuilder:
         """
         Second pass: Parse drugs and DDIs, filtering to cardio/antithrombotic.
         """
-        print(f"\n🔍 Parsing and filtering to cardiovascular & antithrombotic drugs...")
+        print(f"\nParsing and filtering to cardiovascular & antithrombotic drugs...")
         
         ns = self.NAMESPACE
         drug_tag = f"{{{ns['db']}}}drug"
@@ -500,7 +500,7 @@ class CardioKnowledgeGraphBuilder:
         self.stats['total_ddis'] = ddi_count
         self.stats['filtered_ddis'] = filtered_ddis
         
-        print(f"\n✅ Filtering complete:")
+        print(f"\n[DONE] Filtering complete:")
         print(f"   Total drugs scanned: {drug_count:,}")
         print(f"   Filtered drugs (cardio/antithrombotic): {len(self.drugs):,}")
         print(f"   Total DDIs: {ddi_count:,}")
@@ -513,7 +513,7 @@ class CardioKnowledgeGraphBuilder:
         if not self.faers_data:
             return
         
-        print(f"\n📊 Enriching with FAERS adverse event data...")
+        print(f"\nEnriching with FAERS adverse event data...")
         matched = 0
         
         for drug_id, drug in self.drugs.items():
@@ -528,7 +528,7 @@ class CardioKnowledgeGraphBuilder:
                     ]
                     matched += 1
         
-        print(f"  ✓ Matched {matched:,} drugs with FAERS data")
+        print(f"  [OK] Matched {matched:,} drugs with FAERS data")
     
     def export_for_app(self, output_dir: str):
         """Export knowledge graph as CSV files for the DDI app"""
@@ -536,7 +536,7 @@ class CardioKnowledgeGraphBuilder:
         neo4j_dir = os.path.join(output_dir, 'neo4j_export')
         os.makedirs(neo4j_dir, exist_ok=True)
         
-        print(f"\n💾 Exporting knowledge graph to {output_dir}/")
+        print(f"\nExporting knowledge graph to {output_dir}/")
         
         # Export drugs
         drugs_file = os.path.join(neo4j_dir, 'drugs.csv')
@@ -548,7 +548,7 @@ class CardioKnowledgeGraphBuilder:
                 mech = drug.mechanism.replace('"', '""')[:200] if drug.mechanism else ""
                 atc = '|'.join(drug.atc_codes)
                 f.write(f'"{drug.drugbank_id}","{drug.name}","{desc}","{drug.cas_number}","{ind}","{mech}","{drug.half_life}","{atc}",{drug.is_cardiovascular},{drug.is_antithrombotic}\n')
-        print(f"  ✓ drugs.csv: {len(self.drugs):,} drugs")
+        print(f"  [OK] drugs.csv: {len(self.drugs):,} drugs")
         
         # Export DDIs
         ddi_file = os.path.join(neo4j_dir, 'ddi_edges.csv')
@@ -557,7 +557,7 @@ class CardioKnowledgeGraphBuilder:
             for ddi in self.ddis:
                 desc = ddi.description.replace('"', '""')[:200] if ddi.description else ""
                 f.write(f'"{ddi.drug1_id}","{ddi.drug2_id}","{ddi.drug1_name}","{ddi.drug2_name}","{desc}","{ddi.severity}"\n')
-        print(f"  ✓ ddi_edges.csv: {len(self.ddis):,} interactions")
+        print(f"  [OK] ddi_edges.csv: {len(self.ddis):,} interactions")
         
         # Export proteins
         proteins_file = os.path.join(neo4j_dir, 'proteins.csv')
@@ -566,7 +566,7 @@ class CardioKnowledgeGraphBuilder:
             for protein in self.proteins.values():
                 name = protein.name.replace('"', '""') if protein.name else ""
                 f.write(f'"{protein.uniprot_id}","{name}","{protein.gene_name}"\n')
-        print(f"  ✓ proteins.csv: {len(self.proteins):,} proteins")
+        print(f"  [OK] proteins.csv: {len(self.proteins):,} proteins")
         
         # Export drug-protein edges
         drug_protein_file = os.path.join(neo4j_dir, 'drug_protein_edges.csv')
@@ -579,7 +579,7 @@ class CardioKnowledgeGraphBuilder:
                         protein = self.proteins[target]
                         f.write(f'"{drug.drugbank_id}","{target}","{protein.name}","{protein.gene_name}"\n')
                         count += 1
-        print(f"  ✓ drug_protein_edges.csv: {count:,} edges")
+        print(f"  [OK] drug_protein_edges.csv: {count:,} edges")
         
         # Export categories
         categories_file = os.path.join(neo4j_dir, 'categories.csv')
@@ -588,7 +588,7 @@ class CardioKnowledgeGraphBuilder:
             for i, cat in enumerate(sorted(self.categories)):
                 cat_clean = cat.replace('"', '""') if cat else ""
                 f.write(f'"CAT{i}","{cat_clean}"\n')
-        print(f"  ✓ categories.csv: {len(self.categories):,} categories")
+        print(f"  [OK] categories.csv: {len(self.categories):,} categories")
         
         # Create category lookup for edges
         cat_to_id = {cat: f"CAT{i}" for i, cat in enumerate(sorted(self.categories))}
@@ -603,7 +603,7 @@ class CardioKnowledgeGraphBuilder:
                     if cat in cat_to_id:
                         f.write(f'"{drug.drugbank_id}","{cat_to_id[cat]}"\n')
                         count += 1
-        print(f"  ✓ drug_category_edges.csv: {count:,} edges")
+        print(f"  [OK] drug_category_edges.csv: {count:,} edges")
         
         # Export side effects (from FAERS)
         se_file = os.path.join(neo4j_dir, 'side_effects.csv')
@@ -622,8 +622,8 @@ class CardioKnowledgeGraphBuilder:
             for name, cui in all_side_effects.items():
                 f.write(f'"{name}","{cui}"\n')
         
-        print(f"  ✓ side_effects.csv: {len(all_side_effects):,} unique side effects")
-        print(f"  ✓ drug_side_effect_edges.csv: {sum(len(v) for v in self.side_effects.values()):,} edges")
+        print(f"  [OK] side_effects.csv: {len(all_side_effects):,} unique side effects")
+        print(f"  [OK] drug_side_effect_edges.csv: {sum(len(v) for v in self.side_effects.values()):,} edges")
         
         # Create empty placeholder files for compatibility
         for placeholder in ['diseases.csv', 'pathways.csv', 'drug_disease_edges.csv', 
@@ -659,7 +659,7 @@ class CardioKnowledgeGraphBuilder:
         }
         with open(os.path.join(output_dir, 'statistics.json'), 'w') as f:
             json.dump(stats, f, indent=2)
-        print(f"  ✓ statistics.json")
+        print(f"  [OK] statistics.json")
         
         return output_dir
 

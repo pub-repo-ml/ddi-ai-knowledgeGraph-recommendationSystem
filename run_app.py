@@ -70,13 +70,13 @@ def check_and_build_knowledge_graph(force_rebuild=False):
         True if KG is ready, False if user cancelled
     """
     if knowledge_graph_exists() and not force_rebuild:
-        print("✓ Knowledge graph found")
+        print("[OK] Knowledge graph found")
         return True
     
     if force_rebuild:
-        print("\n🔄 Rebuilding knowledge graph...")
+        print("\nRebuilding knowledge graph...")
     else:
-        print("\n⚠️  Knowledge graph not found")
+        print("\n[WARNING] Knowledge graph not found")
         print("   The knowledge graph must be built from DrugBank XML.\n")
     
     # Import builder
@@ -98,10 +98,10 @@ def check_and_build_knowledge_graph(force_rebuild=False):
         build_knowledge_graph(drugbank_path, KG_DIR)
         return True
     except FileNotFoundError as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n[ERROR] {e}")
         return False
     except Exception as e:
-        print(f"\n❌ Error building knowledge graph: {e}")
+        print(f"\n[ERROR] Building knowledge graph: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -211,7 +211,7 @@ def main():
     
     # Check/build knowledge graph
     if not check_and_build_knowledge_graph(force_rebuild):
-        print("\n❌ Cannot start application without knowledge graph.")
+        print("\n[ERROR] Cannot start application without knowledge graph.")
         print("   Please provide DrugBank XML and try again.")
         sys.exit(1)
     

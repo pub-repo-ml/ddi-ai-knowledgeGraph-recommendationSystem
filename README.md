@@ -6,7 +6,7 @@ A drug-drug interaction (DDI) analysis application that identifies potential ris
 
 ---
 
-## 🚀 Quick Start (5 minutes)
+## Quick Start (5 minutes)
 
 ### Step 1: Clone and Setup
 
@@ -66,10 +66,10 @@ This repository respects data licensing by **not redistributing licensed dataset
 
 | Data Source | License | Included | Notes |
 |-------------|---------|----------|-------|
-| DrugBank XML | Academic License | ❌ No | User provides at runtime |
-| Knowledge Graph | Derived from DrugBank | ❌ No | Built at runtime |
-| FAERS Data | Public Domain (FDA) | ✅ Yes | Included |
-| High-Risk Classes | Public Domain | ✅ Yes | Included |
+| DrugBank XML | Academic License | No | User provides at runtime |
+| Knowledge Graph | Derived from DrugBank | No | Built at runtime |
+| FAERS Data | Public Domain (FDA) | Yes | Included |
+| High-Risk Classes | Public Domain | Yes | Included |
 
 **Why?** DrugBank's license prohibits redistribution. Each user must obtain their own copy.
 
