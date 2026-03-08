@@ -1,0 +1,115 @@
+{
+  "metadata": {
+    "description": "High-Risk Drug Classes Reference",
+    "sources": [
+      "FDA Drug Safety Communications",
+      "Clinical Practice Guidelines",
+      "Medical Literature Reviews"
+    ],
+    "license": "Public Domain - Compiled from public sources"
+  },
+  "qt_prolonging_drugs": {
+    "description": "Drugs that can prolong the QT interval, increasing risk of Torsades de Pointes",
+    "risk_level": "high",
+    "drugs": [
+      "amiodarone", "sotalol", "dofetilide", "ibutilide", "quinidine",
+      "procainamide", "dronedarone", "erythromycin", "clarithromycin",
+      "moxifloxacin", "haloperidol", "thioridazine", "ziprasidone",
+      "methadone", "ondansetron", "domperidone", "escitalopram",
+      "citalopram", "fluconazole", "pentamidine"
+    ],
+    "monitoring": "ECG monitoring recommended, avoid combinations"
+  },
+  "anticoagulants": {
+    "description": "Blood thinners with bleeding risk",
+    "risk_level": "high",
+    "drugs": [
+      "warfarin", "heparin", "enoxaparin", "rivaroxaban", "apixaban",
+      "dabigatran", "edoxaban", "fondaparinux", "dalteparin"
+    ],
+    "monitoring": "INR for warfarin, CBC, watch for bleeding signs"
+  },
+  "antiplatelet_agents": {
+    "description": "Drugs that inhibit platelet aggregation",
+    "risk_level": "moderate-high",
+    "drugs": [
+      "aspirin", "clopidogrel", "prasugrel", "ticagrelor", "ticlopidine",
+      "dipyridamole", "cilostazol", "vorapaxar"
+    ],
+    "monitoring": "Watch for bleeding, especially with anticoagulants"
+  },
+  "narrow_therapeutic_index": {
+    "description": "Drugs with narrow margin between therapeutic and toxic doses",
+    "risk_level": "high",
+    "drugs": [
+      "digoxin", "warfarin", "lithium", "phenytoin", "theophylline",
+      "carbamazepine", "valproic acid", "cyclosporine", "tacrolimus",
+      "methotrexate", "aminoglycosides"
+    ],
+    "monitoring": "Therapeutic drug monitoring essential"
+  },
+  "cyp3a4_inhibitors": {
+    "description": "Strong CYP3A4 inhibitors that can increase levels of many drugs",
+    "risk_level": "moderate",
+    "drugs": [
+      "ketoconazole", "itraconazole", "voriconazole", "posaconazole",
+      "clarithromycin", "erythromycin", "ritonavir", "nelfinavir",
+      "indinavir", "atazanavir", "diltiazem", "verapamil", "grapefruit"
+    ],
+    "monitoring": "Check for interactions before adding to regimen"
+  },
+  "cyp3a4_inducers": {
+    "description": "Strong CYP3A4 inducers that can decrease levels of many drugs",
+    "risk_level": "moderate",
+    "drugs": [
+      "rifampin", "rifabutin", "phenytoin", "carbamazepine",
+      "phenobarbital", "St. John's Wort", "efavirenz", "modafinil"
+    ],
+    "monitoring": "May need dose adjustments for substrate drugs"
+  },
+  "nephrotoxic_drugs": {
+    "description": "Drugs that can cause kidney damage",
+    "risk_level": "moderate-high",
+    "drugs": [
+      "aminoglycosides", "vancomycin", "amphotericin B", "cisplatin",
+      "NSAIDs", "ACE inhibitors", "ARBs", "contrast dye", "lithium",
+      "cyclosporine", "tacrolimus", "tenofovir"
+    ],
+    "monitoring": "Creatinine and BUN monitoring"
+  },
+  "hepatotoxic_drugs": {
+    "description": "Drugs that can cause liver damage",
+    "risk_level": "moderate-high",
+    "drugs": [
+      "acetaminophen", "amiodarone", "methotrexate", "isoniazid",
+      "rifampin", "valproic acid", "phenytoin", "statins",
+      "ketoconazole", "fluconazole"
+    ],
+    "monitoring": "LFT monitoring recommended"
+  },
+  "serotonergic_drugs": {
+    "description": "Drugs that increase serotonin - risk of serotonin syndrome",
+    "risk_level": "moderate",
+    "drugs": [
+      "SSRIs", "SNRIs", "MAOIs", "tramadol", "meperidine", "fentanyl",
+      "triptans", "linezolid", "methylene blue", "lithium",
+      "dextromethorphan", "St. John's Wort"
+    ],
+    "monitoring": "Avoid combinations, watch for agitation/hyperthermia"
+  },
+  "potassium_affecting": {
+    "description": "Drugs that significantly affect potassium levels",
+    "risk_level": "moderate",
+    "drugs": {
+      "hyperkalemia_risk": [
+        "ACE inhibitors", "ARBs", "potassium-sparing diuretics",
+        "trimethoprim", "heparin", "NSAIDs", "beta-blockers"
+      ],
+      "hypokalemia_risk": [
+        "loop diuretics", "thiazide diuretics", "amphotericin B",
+        "corticosteroids", "insulin"
+      ]
+    },
+    "monitoring": "Regular potassium monitoring, especially in combinations"
+  }
+}

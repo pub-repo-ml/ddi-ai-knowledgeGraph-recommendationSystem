@@ -1,0 +1,759 @@
+#!/usr/bin/env python3
+"""
+Knowledge Graph Builder Module
+
+Builds a cardiovascular/antithrombotic drug knowledge graph from DrugBank XML.
+This allows users to provide their own DrugBank data (respecting licensing)
+and generates the required CSV files at runtime.
+
+Filtering logic:
+- Cardiovascular: ATC code starts with "C"
+- Antithrombotic: ATC code starts with "B01"
+- DDI included if at least one drug is cardiovascular OR antithrombotic
+"""
+
+import os
+import sys
+import json
+import xml.etree.ElementTree as ET
+from collections import defaultdict
+from pathlib import Path
+from dataclasses import dataclass, field
+from typing import Dict, List, Set, Optional, Tuple
+
+
+# =============================================================================
+# Data Classes
+# =============================================================================
+
+@dataclass
+class Drug:
+    """Drug entity from DrugBank"""
+    drugbank_id: str
+    name: str
+    description: str = ""
+    cas_number: str = ""
+    categories: List[str] = field(default_factory=list)
+    atc_codes: List[str] = field(default_factory=list)
+    targets: List[str] = field(default_factory=list)
+    enzymes: List[str] = field(default_factory=list)
+    indication: str = ""
+    mechanism: str = ""
+    half_life: str = ""
+    synonyms: List[str] = field(default_factory=list)
+    is_cardiovascular: bool = False
+    is_antithrombotic: bool = False
+
+
+@dataclass 
+class DDI:
+    """Drug-Drug Interaction"""
+    drug1_id: str
+    drug2_id: str
+    drug1_name: str
+    drug2_name: str
+    description: str = ""
+    severity: str = "unknown"
+
+
+@dataclass
+class Protein:
+    """Protein target from DrugBank"""
+    uniprot_id: str
+    name: str
+    gene_name: str = ""
+
+
+@dataclass
+class SideEffect:
+    """Side effect from reference data"""
+    name: str
+    umls_cui: str = ""
+
+
+# =============================================================================
+# Knowledge Graph Builder - Cardiovascular & Antithrombotic Filter
+# =============================================================================
+
+class CardioKnowledgeGraphBuilder:
+    """
+    Builds KG from DrugBank XML filtered to cardiovascular and antithrombotic drugs.
+    
+    Filtering logic:
+    - Cardiovascular: ATC code starts with "C"
+    - Antithrombotic: ATC code starts with "B01"
+    - DDI included if at least one drug is cardiovascular OR antithrombotic
+    """
+    
+    NAMESPACE = {'db': 'http://www.drugbank.ca'}
+    
+    def __init__(self, drugbank_xml_path: str):
+        self.xml_path = drugbank_xml_path
+        
+        # ATC lookup: drug_id -> list of ATC codes
+        self.atc_lookup: Dict[str, List[str]] = {}
+        
+        # Name to ID lookup for DDI resolution
+        self.name_to_id: Dict[str, str] = {}
+        
+        # Filtered data
+        self.drugs: Dict[str, Drug] = {}
+        self.ddis: List[DDI] = []
+        self.proteins: Dict[str, Protein] = {}
+        self.categories: Set[str] = set()
+        self.side_effects: Dict[str, List[SideEffect]] = {}
+        
+        # Stats
+        self.stats = {
+            'total_drugs': 0,
+            'cardiovascular_drugs': 0,
+            'antithrombotic_drugs': 0,
+            'total_ddis': 0,
+            'filtered_ddis': 0,
+        }
+        
+        # Reference data paths (shareable - included in repo)
+        self.base_dir = Path(__file__).parent.parent
+        self.faers_path = self.base_dir / "external_data" / "faers_comprehensive_reports.json"
+        self.high_risk_path = self.base_dir / "external_data" / "high_risk_drug_classes_reference.json"
+        
+        # Loaded reference data
+        self.faers_data = {}
+        self.high_risk_classes = {}
+    
+    def classify_atc(self, atc_codes: List[str]) -> Tuple[bool, bool]:
+        """
+        Classify drug based on ATC codes.
+        Returns (is_cardiovascular, is_antithrombotic)
+        """
+        if not atc_codes:
+            return False, False
+        
+        is_cardiovascular = any(code.startswith("C") for code in atc_codes)
+        is_antithrombotic = any(code.startswith("B01") for code in atc_codes)
+        
+        return is_cardiovascular, is_antithrombotic
+    
+    def load_reference_data(self):
+        """Load shareable reference data files (FAERS, high-risk drug classes)"""
+        print("📚 Loading reference data...")
+        
+        # Load FAERS adverse event data (public domain - FDA)
+        if self.faers_path.exists():
+            try:
+                with open(self.faers_path, 'r') as f:
+                    self.faers_data = json.load(f)
+                print(f"  ✓ FAERS data: {len(self.faers_data)} drug profiles")
+            except Exception as e:
+                print(f"  ⚠ Could not load FAERS data: {e}")
+        else:
+            print(f"  ⚠ FAERS data not found at {self.faers_path}")
+        
+        # Load high-risk drug classes reference
+        if self.high_risk_path.exists():
+            try:
+                with open(self.high_risk_path, 'r') as f:
+                    self.high_risk_classes = json.load(f)
+                print(f"  ✓ High-risk drug classes reference loaded")
+            except Exception as e:
+                print(f"  ⚠ Could not load high-risk classes: {e}")
+        else:
+            print(f"  ⚠ High-risk classes not found at {self.high_risk_path}")
+    
+    def build_atc_lookup(self):
+        """
+        First pass: Build ATC lookup dictionary for all drugs.
+        This is needed to classify DDI partners during second pass.
+        """
+        print(f"\n📖 Building ATC lookup from: {self.xml_path}")
+        
+        if not os.path.exists(self.xml_path):
+            raise FileNotFoundError(f"DrugBank XML not found: {self.xml_path}")
+        
+        ns = self.NAMESPACE
+        drug_tag = f"{{{ns['db']}}}drug"
+        
+        # Use iterparse for memory efficiency
+        context = ET.iterparse(self.xml_path, events=('start', 'end'))
+        root = None
+        drug_count = 0
+        drug_depth = 0  # Track nesting depth of drug elements
+        
+        for event, elem in context:
+            # Get root on first start event
+            if event == 'start' and root is None:
+                root = elem
+                continue
+            
+            # Track drug element depth to ignore nested drugs (salts, products, etc.)
+            if elem.tag == drug_tag:
+                if event == 'start':
+                    drug_depth += 1
+                elif event == 'end':
+                    drug_depth -= 1
+            
+            # Only process top-level drug elements (depth was 1, now 0 after decrement)
+            if event == 'end' and elem.tag == drug_tag and drug_depth == 0:
+                # Get drug ID
+                drug_id = None
+                for db_id in elem.findall('db:drugbank-id', ns):
+                    if db_id.get('primary') == 'true':
+                        drug_id = db_id.text
+                        break
+                if not drug_id:
+                    ids = elem.findall('db:drugbank-id', ns)
+                    if ids:
+                        drug_id = ids[0].text
+                
+                if drug_id:
+                    # Get drug name for lookup
+                    name_elem = elem.find('db:name', ns)
+                    if name_elem is not None and name_elem.text:
+                        self.name_to_id[name_elem.text.lower()] = drug_id
+                    
+                    # Get ATC codes
+                    atc_codes = []
+                    for atc in elem.findall('.//db:atc-code', ns):
+                        code = atc.get('code')
+                        if code:
+                            atc_codes.append(code)
+                    
+                    if atc_codes or drug_id not in self.atc_lookup:
+                        if drug_id in self.atc_lookup and self.atc_lookup[drug_id]:
+                            existing = set(self.atc_lookup[drug_id])
+                            existing.update(atc_codes)
+                            self.atc_lookup[drug_id] = list(existing)
+                        else:
+                            self.atc_lookup[drug_id] = atc_codes
+                    
+                    drug_count += 1
+                    
+                    if drug_count % 5000 == 0:
+                        print(f"   Scanned {drug_count:,} drugs for ATC codes...")
+                
+                # Clear element to free memory
+                elem.clear()
+                if root is not None:
+                    try:
+                        root.remove(elem)
+                    except ValueError:
+                        pass
+        
+        self.stats['total_drugs'] = drug_count
+        print(f"  ✓ ATC lookup built: {drug_count:,} drugs")
+        
+        # Count cardiovascular and antithrombotic
+        for drug_id, atc_codes in self.atc_lookup.items():
+            is_cardio, is_antithrombotic = self.classify_atc(atc_codes)
+            if is_cardio:
+                self.stats['cardiovascular_drugs'] += 1
+            if is_antithrombotic:
+                self.stats['antithrombotic_drugs'] += 1
+        
+        print(f"  ✓ Cardiovascular drugs (ATC C*): {self.stats['cardiovascular_drugs']:,}")
+        print(f"  ✓ Antithrombotic drugs (ATC B01*): {self.stats['antithrombotic_drugs']:,}")
+    
+    def _parse_drug_element(self, elem, ns) -> Optional[Drug]:
+        """Parse a single drug element from XML"""
+        drugbank_id = None
+        for db_id in elem.findall('db:drugbank-id', ns):
+            if db_id.get('primary') == 'true':
+                drugbank_id = db_id.text
+                break
+        if not drugbank_id:
+            ids = elem.findall('db:drugbank-id', ns)
+            if ids:
+                drugbank_id = ids[0].text
+        
+        if not drugbank_id:
+            return None
+            
+        name_elem = elem.find('db:name', ns)
+        name = name_elem.text if name_elem is not None else ""
+        
+        desc_elem = elem.find('db:description', ns)
+        description = desc_elem.text if desc_elem is not None and desc_elem.text else ""
+        
+        cas_elem = elem.find('db:cas-number', ns)
+        cas_number = cas_elem.text if cas_elem is not None and cas_elem.text else ""
+        
+        # Categories
+        categories = []
+        for cat in elem.findall('.//db:category/db:category', ns):
+            if cat.text:
+                categories.append(cat.text)
+        
+        # ATC codes from lookup (already built)
+        atc_codes = self.atc_lookup.get(drugbank_id, [])
+        
+        # Targets (UniProt IDs)
+        targets = []
+        for target in elem.findall('.//db:target/db:polypeptide', ns):
+            uniprot = target.find('db:external-identifiers/db:external-identifier[db:resource="UniProtKB"]/db:identifier', ns)
+            if uniprot is not None and uniprot.text:
+                targets.append(uniprot.text)
+        
+        # Enzymes (UniProt IDs)
+        enzymes = []
+        for enzyme in elem.findall('.//db:enzyme/db:polypeptide', ns):
+            uniprot = enzyme.find('db:external-identifiers/db:external-identifier[db:resource="UniProtKB"]/db:identifier', ns)
+            if uniprot is not None and uniprot.text:
+                enzymes.append(uniprot.text)
+        
+        # Indication
+        ind_elem = elem.find('db:indication', ns)
+        indication = ind_elem.text if ind_elem is not None and ind_elem.text else ""
+        
+        # Mechanism
+        mech_elem = elem.find('db:mechanism-of-action', ns)
+        mechanism = mech_elem.text if mech_elem is not None and mech_elem.text else ""
+        
+        # Half-life
+        hl_elem = elem.find('db:half-life', ns)
+        half_life = hl_elem.text if hl_elem is not None and hl_elem.text else ""
+        
+        # Synonyms
+        synonyms = []
+        for syn in elem.findall('.//db:synonym', ns):
+            if syn.text:
+                synonyms.append(syn.text)
+        
+        return Drug(
+            drugbank_id=drugbank_id,
+            name=name,
+            description=description[:500] if description else "",
+            cas_number=cas_number,
+            categories=categories,
+            atc_codes=atc_codes,
+            targets=targets,
+            enzymes=enzymes,
+            indication=indication[:500] if indication else "",
+            mechanism=mechanism[:500] if mechanism else "",
+            half_life=half_life,
+            synonyms=synonyms[:10]
+        )
+    
+    def _parse_ddi_element(self, ddi_elem, source_drug: Drug, ns) -> Optional[DDI]:
+        """Parse a drug-drug interaction element"""
+        # Get target drug ID
+        target_id_elem = ddi_elem.find('db:drugbank-id', ns)
+        if target_id_elem is None or not target_id_elem.text:
+            return None
+        
+        target_id = target_id_elem.text
+        
+        # Get target name
+        target_name_elem = ddi_elem.find('db:name', ns)
+        target_name = target_name_elem.text if target_name_elem is not None else ""
+        
+        # Get description
+        desc_elem = ddi_elem.find('db:description', ns)
+        description = desc_elem.text if desc_elem is not None and desc_elem.text else ""
+        
+        # Infer severity from description (basic heuristic)
+        severity = self._infer_severity(description)
+        
+        return DDI(
+            drug1_id=source_drug.drugbank_id,
+            drug2_id=target_id,
+            drug1_name=source_drug.name,
+            drug2_name=target_name,
+            description=description,
+            severity=severity
+        )
+    
+    def _infer_severity(self, description: str) -> str:
+        """Infer interaction severity from description text (basic heuristic)"""
+        if not description:
+            return "unknown"
+        
+        desc_lower = description.lower()
+        
+        # Check for severity keywords
+        if any(word in desc_lower for word in ['contraindicated', 'avoid', 'do not use', 'fatal', 'life-threatening']):
+            return "contraindicated"
+        elif any(word in desc_lower for word in ['serious', 'significant', 'major', 'severe', 'dangerous']):
+            return "major"
+        elif any(word in desc_lower for word in ['moderate', 'caution', 'monitor closely']):
+            return "moderate"
+        elif any(word in desc_lower for word in ['minor', 'slight', 'minimal']):
+            return "minor"
+        else:
+            return "moderate"  # Default to moderate if uncertain
+    
+    def _parse_protein_element(self, target_elem, ns) -> Optional[Protein]:
+        """Parse a protein target element"""
+        polypeptide = target_elem.find('db:polypeptide', ns)
+        if polypeptide is None:
+            return None
+        
+        # Get UniProt ID from external identifiers
+        uniprot_id = None
+        for ext_id in polypeptide.findall('db:external-identifiers/db:external-identifier', ns):
+            resource = ext_id.find('db:resource', ns)
+            identifier = ext_id.find('db:identifier', ns)
+            if resource is not None and resource.text == 'UniProtKB' and identifier is not None:
+                uniprot_id = identifier.text
+                break
+        
+        if not uniprot_id:
+            return None
+        
+        name_elem = polypeptide.find('db:name', ns)
+        name = name_elem.text if name_elem is not None else ""
+        
+        gene_elem = polypeptide.find('db:gene-name', ns)
+        gene_name = gene_elem.text if gene_elem is not None else ""
+        
+        return Protein(
+            uniprot_id=uniprot_id,
+            name=name,
+            gene_name=gene_name
+        )
+    
+    def parse_filtered_drugs(self):
+        """
+        Second pass: Parse drugs and DDIs, filtering to cardio/antithrombotic.
+        """
+        print(f"\n🔍 Parsing and filtering to cardiovascular & antithrombotic drugs...")
+        
+        ns = self.NAMESPACE
+        drug_tag = f"{{{ns['db']}}}drug"
+        
+        context = ET.iterparse(self.xml_path, events=('start', 'end'))
+        root = None
+        
+        drug_count = 0
+        ddi_count = 0
+        protein_count = 0
+        filtered_drugs = 0
+        filtered_ddis = 0
+        drug_depth = 0  # Track nesting depth
+        
+        for event, elem in context:
+            if event == 'start' and root is None:
+                root = elem
+                continue
+            
+            # Track drug element depth to ignore nested drugs
+            if elem.tag == drug_tag:
+                if event == 'start':
+                    drug_depth += 1
+                elif event == 'end':
+                    drug_depth -= 1
+            
+            # Only process top-level drug elements
+            if event == 'end' and elem.tag == drug_tag and drug_depth == 0:
+                drug = self._parse_drug_element(elem, ns)
+                
+                if drug:
+                    drug_count += 1
+                    
+                    # Check if this drug is cardio or antithrombotic
+                    is_cardio_1, is_anti_1 = self.classify_atc(drug.atc_codes)
+                    drug.is_cardiovascular = is_cardio_1
+                    drug.is_antithrombotic = is_anti_1
+                    
+                    # Process DDIs
+                    for ddi_elem in elem.findall('.//db:drug-interaction', ns):
+                        ddi = self._parse_ddi_element(ddi_elem, drug, ns)
+                        if ddi:
+                            ddi_count += 1
+                            
+                            # Check if other drug is cardio or antithrombotic
+                            other_atc = self.atc_lookup.get(ddi.drug2_id, [])
+                            is_cardio_2, is_anti_2 = self.classify_atc(other_atc)
+                            
+                            # Include DDI if at least one drug is cardio OR antithrombotic
+                            if is_cardio_1 or is_anti_1 or is_cardio_2 or is_anti_2:
+                                self.ddis.append(ddi)
+                                filtered_ddis += 1
+                                
+                                # Add source drug to our dataset
+                                if drug.drugbank_id not in self.drugs:
+                                    self.drugs[drug.drugbank_id] = drug
+                                    filtered_drugs += 1
+                    
+                    # Extract proteins for filtered drugs
+                    if drug.drugbank_id in self.drugs:
+                        for target in elem.findall('.//db:target', ns):
+                            protein = self._parse_protein_element(target, ns)
+                            if protein and protein.uniprot_id not in self.proteins:
+                                self.proteins[protein.uniprot_id] = protein
+                                protein_count += 1
+                        
+                        # Add categories
+                        for cat in drug.categories:
+                            self.categories.add(cat)
+                    
+                    if drug_count % 2000 == 0:
+                        print(f"   Processed {drug_count:,} drugs, kept {filtered_drugs:,} drugs, {filtered_ddis:,} DDIs...")
+                
+                # Clear element to free memory
+                elem.clear()
+                if root is not None:
+                    try:
+                        root.remove(elem)
+                    except ValueError:
+                        pass
+        
+        self.stats['total_ddis'] = ddi_count
+        self.stats['filtered_ddis'] = filtered_ddis
+        
+        print(f"\n✅ Filtering complete:")
+        print(f"   Total drugs scanned: {drug_count:,}")
+        print(f"   Filtered drugs (cardio/antithrombotic): {len(self.drugs):,}")
+        print(f"   Total DDIs: {ddi_count:,}")
+        print(f"   Filtered DDIs: {filtered_ddis:,}")
+        print(f"   Proteins: {len(self.proteins):,}")
+        print(f"   Categories: {len(self.categories):,}")
+    
+    def enrich_with_faers(self):
+        """Add FAERS adverse event data to drugs where available"""
+        if not self.faers_data:
+            return
+        
+        print(f"\n📊 Enriching with FAERS adverse event data...")
+        matched = 0
+        
+        for drug_id, drug in self.drugs.items():
+            drug_name_lower = drug.name.lower()
+            if drug_name_lower in self.faers_data:
+                faers_profile = self.faers_data[drug_name_lower]
+                # Store FAERS data as side effects
+                if 'adverse_events' in faers_profile:
+                    self.side_effects[drug_id] = [
+                        SideEffect(name=ae.get('term', ''), umls_cui=ae.get('cui', ''))
+                        for ae in faers_profile.get('adverse_events', [])[:20]  # Top 20
+                    ]
+                    matched += 1
+        
+        print(f"  ✓ Matched {matched:,} drugs with FAERS data")
+    
+    def export_for_app(self, output_dir: str):
+        """Export knowledge graph as CSV files for the DDI app"""
+        os.makedirs(output_dir, exist_ok=True)
+        neo4j_dir = os.path.join(output_dir, 'neo4j_export')
+        os.makedirs(neo4j_dir, exist_ok=True)
+        
+        print(f"\n💾 Exporting knowledge graph to {output_dir}/")
+        
+        # Export drugs
+        drugs_file = os.path.join(neo4j_dir, 'drugs.csv')
+        with open(drugs_file, 'w', encoding='utf-8') as f:
+            f.write('drugbank_id,name,description,cas_number,indication,mechanism,half_life,atc_codes,is_cardiovascular,is_antithrombotic\n')
+            for drug in self.drugs.values():
+                desc = drug.description.replace('"', '""')[:200] if drug.description else ""
+                ind = drug.indication.replace('"', '""')[:200] if drug.indication else ""
+                mech = drug.mechanism.replace('"', '""')[:200] if drug.mechanism else ""
+                atc = '|'.join(drug.atc_codes)
+                f.write(f'"{drug.drugbank_id}","{drug.name}","{desc}","{drug.cas_number}","{ind}","{mech}","{drug.half_life}","{atc}",{drug.is_cardiovascular},{drug.is_antithrombotic}\n')
+        print(f"  ✓ drugs.csv: {len(self.drugs):,} drugs")
+        
+        # Export DDIs
+        ddi_file = os.path.join(neo4j_dir, 'ddi_edges.csv')
+        with open(ddi_file, 'w', encoding='utf-8') as f:
+            f.write('drug1_id,drug2_id,drug1_name,drug2_name,description,severity\n')
+            for ddi in self.ddis:
+                desc = ddi.description.replace('"', '""')[:200] if ddi.description else ""
+                f.write(f'"{ddi.drug1_id}","{ddi.drug2_id}","{ddi.drug1_name}","{ddi.drug2_name}","{desc}","{ddi.severity}"\n')
+        print(f"  ✓ ddi_edges.csv: {len(self.ddis):,} interactions")
+        
+        # Export proteins
+        proteins_file = os.path.join(neo4j_dir, 'proteins.csv')
+        with open(proteins_file, 'w', encoding='utf-8') as f:
+            f.write('uniprot_id,name,gene_name\n')
+            for protein in self.proteins.values():
+                name = protein.name.replace('"', '""') if protein.name else ""
+                f.write(f'"{protein.uniprot_id}","{name}","{protein.gene_name}"\n')
+        print(f"  ✓ proteins.csv: {len(self.proteins):,} proteins")
+        
+        # Export drug-protein edges
+        drug_protein_file = os.path.join(neo4j_dir, 'drug_protein_edges.csv')
+        count = 0
+        with open(drug_protein_file, 'w', encoding='utf-8') as f:
+            f.write('drug_id,protein_id,protein_name,gene_name\n')
+            for drug in self.drugs.values():
+                for target in drug.targets:
+                    if target in self.proteins:
+                        protein = self.proteins[target]
+                        f.write(f'"{drug.drugbank_id}","{target}","{protein.name}","{protein.gene_name}"\n')
+                        count += 1
+        print(f"  ✓ drug_protein_edges.csv: {count:,} edges")
+        
+        # Export categories
+        categories_file = os.path.join(neo4j_dir, 'categories.csv')
+        with open(categories_file, 'w', encoding='utf-8') as f:
+            f.write('category_id,name\n')
+            for i, cat in enumerate(sorted(self.categories)):
+                cat_clean = cat.replace('"', '""') if cat else ""
+                f.write(f'"CAT{i}","{cat_clean}"\n')
+        print(f"  ✓ categories.csv: {len(self.categories):,} categories")
+        
+        # Create category lookup for edges
+        cat_to_id = {cat: f"CAT{i}" for i, cat in enumerate(sorted(self.categories))}
+        
+        # Export drug-category edges
+        drug_cat_file = os.path.join(neo4j_dir, 'drug_category_edges.csv')
+        count = 0
+        with open(drug_cat_file, 'w', encoding='utf-8') as f:
+            f.write('drug_id,category_id\n')
+            for drug in self.drugs.values():
+                for cat in drug.categories:
+                    if cat in cat_to_id:
+                        f.write(f'"{drug.drugbank_id}","{cat_to_id[cat]}"\n')
+                        count += 1
+        print(f"  ✓ drug_category_edges.csv: {count:,} edges")
+        
+        # Export side effects (from FAERS)
+        se_file = os.path.join(neo4j_dir, 'side_effects.csv')
+        se_edge_file = os.path.join(neo4j_dir, 'drug_side_effect_edges.csv')
+        
+        all_side_effects = {}
+        with open(se_edge_file, 'w', encoding='utf-8') as f:
+            f.write('drug_id,side_effect_name,umls_cui\n')
+            for drug_id, effects in self.side_effects.items():
+                for se in effects:
+                    f.write(f'"{drug_id}","{se.name}","{se.umls_cui}"\n')
+                    all_side_effects[se.name] = se.umls_cui
+        
+        with open(se_file, 'w', encoding='utf-8') as f:
+            f.write('name,umls_cui\n')
+            for name, cui in all_side_effects.items():
+                f.write(f'"{name}","{cui}"\n')
+        
+        print(f"  ✓ side_effects.csv: {len(all_side_effects):,} unique side effects")
+        print(f"  ✓ drug_side_effect_edges.csv: {sum(len(v) for v in self.side_effects.values()):,} edges")
+        
+        # Create empty placeholder files for compatibility
+        for placeholder in ['diseases.csv', 'pathways.csv', 'drug_disease_edges.csv', 
+                           'drug_pathway_edges.csv', 'snp_effects.csv', 'snp_adverse_reactions.csv']:
+            placeholder_path = os.path.join(neo4j_dir, placeholder)
+            if not os.path.exists(placeholder_path):
+                with open(placeholder_path, 'w') as f:
+                    if placeholder == 'diseases.csv':
+                        f.write('disease_id,name\n')
+                    elif placeholder == 'pathways.csv':
+                        f.write('pathway_id,name\n')
+                    elif placeholder == 'drug_disease_edges.csv':
+                        f.write('drug_id,disease_id\n')
+                    elif placeholder == 'drug_pathway_edges.csv':
+                        f.write('drug_id,pathway_id\n')
+                    elif placeholder == 'snp_effects.csv':
+                        f.write('drug_id,snp_id,effect\n')
+                    elif placeholder == 'snp_adverse_reactions.csv':
+                        f.write('drug_id,snp_id,adverse_reaction\n')
+        
+        # Export statistics
+        stats = {
+            'total_drugs_scanned': self.stats['total_drugs'],
+            'cardiovascular_drugs': self.stats['cardiovascular_drugs'],
+            'antithrombotic_drugs': self.stats['antithrombotic_drugs'],
+            'filtered_drugs': len(self.drugs),
+            'total_ddis_scanned': self.stats['total_ddis'],
+            'filtered_ddis': len(self.ddis),
+            'proteins': len(self.proteins),
+            'categories': len(self.categories),
+            'faers_matched': len(self.side_effects),
+            'filter_criteria': 'At least one drug is cardiovascular (ATC C*) OR antithrombotic (ATC B01*)'
+        }
+        with open(os.path.join(output_dir, 'statistics.json'), 'w') as f:
+            json.dump(stats, f, indent=2)
+        print(f"  ✓ statistics.json")
+        
+        return output_dir
+
+
+def get_drugbank_path() -> str:
+    """Get DrugBank XML path from args, env, or prompt"""
+    print("=" * 70)
+    print("  DDI Risk Analysis - Knowledge Graph Builder")
+    print("=" * 70)
+    print()
+    print("This application builds a knowledge graph filtered to:")
+    print("  • Cardiovascular drugs (ATC code starts with C)")
+    print("  • Antithrombotic drugs (ATC code starts with B01)")
+    print()
+    print("DrugBank XML required (academic license - free for academic use):")
+    print("  → https://go.drugbank.com/releases/latest")
+    print()
+    
+    # Check command line arguments first
+    if len(sys.argv) > 1:
+        path = sys.argv[1]
+        if os.path.exists(path):
+            print(f"Using DrugBank from argument: {path}")
+            return path
+        else:
+            print(f"  ✗ File not found: {path}")
+    
+    # Check environment variable
+    env_path = os.environ.get('DRUGBANK_XML')
+    if env_path and os.path.exists(env_path):
+        print(f"Using DrugBank from DRUGBANK_XML env: {env_path}")
+        return env_path
+    
+    # Check common locations
+    common_paths = [
+        "data/full database.xml",
+        "data/drugbank.xml",
+        "drugbank.xml",
+        "../drugbank/full database.xml",
+        os.path.expanduser("~/Downloads/full database.xml"),
+    ]
+    
+    for path in common_paths:
+        if os.path.exists(path):
+            print(f"Found DrugBank at: {path}")
+            use_it = input("Use this file? [Y/n]: ").strip().lower()
+            if use_it != 'n':
+                return path
+    
+    # Prompt user
+    print("\nPlease enter the path to your DrugBank XML file:")
+    print("(Download from https://go.drugbank.com/releases/latest)")
+    
+    while True:
+        path = input("\nDrugBank XML path: ").strip()
+        
+        # Handle quoted paths
+        if path.startswith('"') and path.endswith('"'):
+            path = path[1:-1]
+        if path.startswith("'") and path.endswith("'"):
+            path = path[1:-1]
+        
+        if os.path.exists(path):
+            return path
+        else:
+            print(f"  ✗ File not found: {path}")
+            print("  Please check the path and try again.")
+
+
+def build_knowledge_graph(drugbank_path: str, output_dir: str = "knowledge_graph_fact_based") -> str:
+    """Build the filtered knowledge graph from DrugBank XML"""
+    print()
+    builder = CardioKnowledgeGraphBuilder(drugbank_path)
+    builder.load_reference_data()
+    builder.build_atc_lookup()
+    builder.parse_filtered_drugs()
+    builder.enrich_with_faers()
+    builder.export_for_app(output_dir)
+    
+    print()
+    print("=" * 70)
+    print("  Knowledge Graph Built Successfully!")
+    print("=" * 70)
+    print()
+    print(f"  Filter: Cardiovascular (ATC C*) OR Antithrombotic (ATC B01*)")
+    print(f"  Drugs: {len(builder.drugs):,}")
+    print(f"  DDIs: {len(builder.ddis):,}")
+    print(f"  Output: {output_dir}/")
+    print()
+    
+    return output_dir
+
+
+if __name__ == "__main__":
+    # When run directly, build the knowledge graph
+    drugbank_path = get_drugbank_path()
+    build_knowledge_graph(drugbank_path)

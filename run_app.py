@@ -3,10 +3,27 @@
 DDI Risk Analysis Application
 
 Main entry point for the Drug-Drug Interaction Risk Analyzer.
+
+This application builds a knowledge graph filtered to cardiovascular and
+antithrombotic drugs from the DrugBank XML database.
+
+Data Licensing:
+- DrugBank XML: User must provide their own (academic license - free for academic use)
+- FAERS data: Public Domain (FDA) - included in repo
+- High-risk drug classes: Public domain reference - included in repo
+
+On first run, the application will:
+1. Prompt for DrugBank XML path (or use DRUGBANK_XML env variable)
+2. Build the filtered knowledge graph (~4000 drugs, ~750K DDIs)
+3. Save CSVs to knowledge_graph_fact_based/neo4j_export/
+4. Launch the web interface
+
+Subsequent runs will use the existing knowledge graph unless --rebuild is specified.
 """
 
 import os
 import sys
+import shutil
 import gradio as gr
 
 # Add parent directory to path for imports
@@ -31,6 +48,63 @@ llm = None
 chat_assistant = None
 current_analysis = {}
 identified_drugs = {}
+
+# Knowledge graph paths
+KG_DIR = "knowledge_graph_fact_based"
+KG_DRUGS_FILE = f"{KG_DIR}/neo4j_export/drugs.csv"
+
+
+def knowledge_graph_exists():
+    """Check if knowledge graph CSV files exist"""
+    return os.path.exists(KG_DRUGS_FILE) and os.path.getsize(KG_DRUGS_FILE) > 100
+
+
+def check_and_build_knowledge_graph(force_rebuild=False):
+    """
+    Check if knowledge graph exists, build from DrugBank XML if not.
+    
+    Args:
+        force_rebuild: If True, rebuild even if KG exists
+    
+    Returns:
+        True if KG is ready, False if user cancelled
+    """
+    if knowledge_graph_exists() and not force_rebuild:
+        print("✓ Knowledge graph found")
+        return True
+    
+    if force_rebuild:
+        print("\n🔄 Rebuilding knowledge graph...")
+    else:
+        print("\n⚠️  Knowledge graph not found")
+        print("   The knowledge graph must be built from DrugBank XML.\n")
+    
+    # Import builder
+    from app.knowledge_graph_builder import (
+        CardioKnowledgeGraphBuilder,
+        get_drugbank_path,
+        build_knowledge_graph
+    )
+    
+    # Get DrugBank path from user
+    try:
+        drugbank_path = get_drugbank_path()
+    except KeyboardInterrupt:
+        print("\n\nCancelled by user.")
+        return False
+    
+    # Build knowledge graph
+    try:
+        build_knowledge_graph(drugbank_path, KG_DIR)
+        return True
+    except FileNotFoundError as e:
+        print(f"\n❌ Error: {e}")
+        return False
+    except Exception as e:
+        print(f"\n❌ Error building knowledge graph: {e}")
+        import traceback
+        traceback.print_exc()
+        return False
 
 
 def initialize():
@@ -126,6 +200,21 @@ def reanalyze_with_selection_fn(kept_drugs, added_alts, progress=gr.Progress()):
 
 def main():
     """Main entry point"""
+    # Parse command line arguments
+    force_rebuild = '--rebuild' in sys.argv or '-r' in sys.argv
+    
+    print("=" * 60)
+    print("  DDI Risk Analysis Application")
+    print("  Cardiovascular & Antithrombotic Drug Interactions")
+    print("=" * 60)
+    print()
+    
+    # Check/build knowledge graph
+    if not check_and_build_knowledge_graph(force_rebuild):
+        print("\n❌ Cannot start application without knowledge graph.")
+        print("   Please provide DrugBank XML and try again.")
+        sys.exit(1)
+    
     # Initialize components
     initialize()
     

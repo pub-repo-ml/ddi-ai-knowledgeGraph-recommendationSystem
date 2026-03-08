@@ -82,9 +82,9 @@ def create_app(kg, llm, current_analysis, identified_drugs, get_chat_assistant,
         letter-spacing: 2px;
         margin-bottom: 10px !important; 
         padding: 10px 20px !important;
-        background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 50%, #FFC857 100%) !important;
+        background: linear-gradient(135deg, #34C759 0%, #5AC8FA 50%, #007AFF 100%) !important;
         border-radius: 8px !important;
-        box-shadow: 0 4px 12px rgba(255,107,107,0.35) !important;
+        box-shadow: 0 4px 12px rgba(52,199,89,0.35) !important;
         text-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 0 1px rgba(0,0,0,0.2) !important;
         -webkit-font-smoothing: antialiased !important;
     }

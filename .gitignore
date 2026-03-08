@@ -63,15 +63,32 @@ outputs/
 *.ico
 *.svg
 
-# Large files (>100MB for GitHub)
-data/
-external_data/
+# DrugBank XML files (user must obtain their own copy)
+data/full*.xml
+data/drugbank*.xml
+data/*.xml
+
+# Generated knowledge graph (built at runtime from user's DrugBank)
+knowledge_graph_fact_based/neo4j_export/
+knowledge_graph_fact_based/*.pkl
+knowledge_graph_fact_based/statistics.json
+
+# Other knowledge graph directories
 knowledge_graph/
 knowledge_graph_real/
 knowledge_graph_enriched/
 knowledge_graph_enriched_full/
+
+# Publication data
 publication_ahrq/data/
 publication_final/data/
+
+# DDI data files
+ddi_cardio_or_antithrombotic_labeled*.csv
+
+# Large binary files
 *.pkl
-*.xml
-**/ddi_edges.csv
+
+# Keep external_data (public domain reference files are OK to share)
+!external_data/
+!external_data/**

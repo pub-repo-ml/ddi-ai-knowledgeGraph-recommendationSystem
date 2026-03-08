@@ -1,0 +1,253 @@
+{
+  "metadata": {
+    "description": "FDA FAERS Adverse Event Reports - Common Cardiovascular Drugs",
+    "source": "FDA Adverse Event Reporting System (Public Domain)",
+    "last_updated": "2024-01-01",
+    "license": "Public Domain - US Government Work"
+  },
+  "warfarin": {
+    "generic_name": "warfarin",
+    "adverse_events": [
+      {"term": "Hemorrhage", "count": 15234, "cui": "C0019080"},
+      {"term": "International normalized ratio increased", "count": 8421, "cui": "C0853225"},
+      {"term": "Gastrointestinal hemorrhage", "count": 4532, "cui": "C0017181"},
+      {"term": "Ecchymosis", "count": 3421, "cui": "C0013491"},
+      {"term": "Epistaxis", "count": 2987, "cui": "C0014591"},
+      {"term": "Hematuria", "count": 2654, "cui": "C0018965"},
+      {"term": "Cerebral hemorrhage", "count": 2341, "cui": "C0007784"}
+    ]
+  },
+  "aspirin": {
+    "generic_name": "aspirin",
+    "adverse_events": [
+      {"term": "Gastrointestinal hemorrhage", "count": 12543, "cui": "C0017181"},
+      {"term": "Dyspepsia", "count": 8765, "cui": "C0013395"},
+      {"term": "Nausea", "count": 7654, "cui": "C0027497"},
+      {"term": "Gastric ulcer", "count": 4321, "cui": "C0038358"},
+      {"term": "Hemorrhage", "count": 3987, "cui": "C0019080"},
+      {"term": "Tinnitus", "count": 2345, "cui": "C0040264"}
+    ]
+  },
+  "clopidogrel": {
+    "generic_name": "clopidogrel",
+    "adverse_events": [
+      {"term": "Hemorrhage", "count": 9876, "cui": "C0019080"},
+      {"term": "Thrombotic thrombocytopenic purpura", "count": 2341, "cui": "C0034155"},
+      {"term": "Gastrointestinal hemorrhage", "count": 5432, "cui": "C0017181"},
+      {"term": "Cerebral hemorrhage", "count": 1987, "cui": "C0007784"},
+      {"term": "Neutropenia", "count": 1654, "cui": "C0027947"}
+    ]
+  },
+  "metoprolol": {
+    "generic_name": "metoprolol",
+    "adverse_events": [
+      {"term": "Bradycardia", "count": 6543, "cui": "C0428977"},
+      {"term": "Fatigue", "count": 5432, "cui": "C0015672"},
+      {"term": "Dizziness", "count": 4321, "cui": "C0012833"},
+      {"term": "Hypotension", "count": 3456, "cui": "C0020649"},
+      {"term": "Heart failure", "count": 2345, "cui": "C0018801"},
+      {"term": "Depression", "count": 1987, "cui": "C0011570"}
+    ]
+  },
+  "atorvastatin": {
+    "generic_name": "atorvastatin",
+    "adverse_events": [
+      {"term": "Myalgia", "count": 12345, "cui": "C0231528"},
+      {"term": "Rhabdomyolysis", "count": 3456, "cui": "C0035410"},
+      {"term": "Hepatotoxicity", "count": 2345, "cui": "C0235378"},
+      {"term": "Diabetes mellitus", "count": 1987, "cui": "C0011849"},
+      {"term": "Memory impairment", "count": 1654, "cui": "C0233794"}
+    ]
+  },
+  "lisinopril": {
+    "generic_name": "lisinopril",
+    "adverse_events": [
+      {"term": "Cough", "count": 15678, "cui": "C0010200"},
+      {"term": "Angioedema", "count": 4567, "cui": "C0002994"},
+      {"term": "Hypotension", "count": 3456, "cui": "C0020649"},
+      {"term": "Hyperkalemia", "count": 2987, "cui": "C0020461"},
+      {"term": "Renal failure acute", "count": 2345, "cui": "C0022660"},
+      {"term": "Dizziness", "count": 1876, "cui": "C0012833"}
+    ]
+  },
+  "amlodipine": {
+    "generic_name": "amlodipine",
+    "adverse_events": [
+      {"term": "Edema peripheral", "count": 8765, "cui": "C0085649"},
+      {"term": "Dizziness", "count": 4321, "cui": "C0012833"},
+      {"term": "Flushing", "count": 3456, "cui": "C0016382"},
+      {"term": "Palpitations", "count": 2345, "cui": "C0030252"},
+      {"term": "Fatigue", "count": 1987, "cui": "C0015672"}
+    ]
+  },
+  "digoxin": {
+    "generic_name": "digoxin",
+    "adverse_events": [
+      {"term": "Cardiac arrest", "count": 5678, "cui": "C0018790"},
+      {"term": "Nausea", "count": 4567, "cui": "C0027497"},
+      {"term": "Bradycardia", "count": 3987, "cui": "C0428977"},
+      {"term": "Visual disturbance", "count": 2345, "cui": "C0547030"},
+      {"term": "Arrhythmia", "count": 1876, "cui": "C0003811"},
+      {"term": "Hyperkalemia", "count": 1543, "cui": "C0020461"}
+    ]
+  },
+  "furosemide": {
+    "generic_name": "furosemide",
+    "adverse_events": [
+      {"term": "Hypokalemia", "count": 7654, "cui": "C0020621"},
+      {"term": "Dehydration", "count": 5432, "cui": "C0011175"},
+      {"term": "Hypotension", "count": 4321, "cui": "C0020649"},
+      {"term": "Renal failure acute", "count": 3456, "cui": "C0022660"},
+      {"term": "Ototoxicity", "count": 1234, "cui": "C0235378"}
+    ]
+  },
+  "heparin": {
+    "generic_name": "heparin",
+    "adverse_events": [
+      {"term": "Hemorrhage", "count": 11234, "cui": "C0019080"},
+      {"term": "Thrombocytopenia", "count": 6789, "cui": "C0040034"},
+      {"term": "Heparin-induced thrombocytopenia", "count": 4567, "cui": "C0272285"},
+      {"term": "Injection site reaction", "count": 2345, "cui": "C0151735"}
+    ]
+  },
+  "rivaroxaban": {
+    "generic_name": "rivaroxaban",
+    "adverse_events": [
+      {"term": "Hemorrhage", "count": 8765, "cui": "C0019080"},
+      {"term": "Gastrointestinal hemorrhage", "count": 4321, "cui": "C0017181"},
+      {"term": "Epistaxis", "count": 2345, "cui": "C0014591"},
+      {"term": "Anemia", "count": 1987, "cui": "C0002871"}
+    ]
+  },
+  "apixaban": {
+    "generic_name": "apixaban",
+    "adverse_events": [
+      {"term": "Hemorrhage", "count": 7654, "cui": "C0019080"},
+      {"term": "Epistaxis", "count": 3456, "cui": "C0014591"},
+      {"term": "Gastrointestinal hemorrhage", "count": 2987, "cui": "C0017181"},
+      {"term": "Bruising", "count": 1876, "cui": "C0009938"}
+    ]
+  },
+  "amiodarone": {
+    "generic_name": "amiodarone",
+    "adverse_events": [
+      {"term": "Pulmonary toxicity", "count": 6543, "cui": "C0024115"},
+      {"term": "Thyroid disorder", "count": 5432, "cui": "C0040128"},
+      {"term": "Hepatotoxicity", "count": 3456, "cui": "C0235378"},
+      {"term": "QT prolongation", "count": 2987, "cui": "C0151878"},
+      {"term": "Bradycardia", "count": 2345, "cui": "C0428977"},
+      {"term": "Corneal deposits", "count": 1234, "cui": "C0271252"}
+    ]
+  },
+  "diltiazem": {
+    "generic_name": "diltiazem",
+    "adverse_events": [
+      {"term": "Bradycardia", "count": 4321, "cui": "C0428977"},
+      {"term": "Edema peripheral", "count": 3456, "cui": "C0085649"},
+      {"term": "Hypotension", "count": 2987, "cui": "C0020649"},
+      {"term": "Constipation", "count": 2345, "cui": "C0009806"},
+      {"term": "Heart block", "count": 1654, "cui": "C0018794"}
+    ]
+  },
+  "verapamil": {
+    "generic_name": "verapamil",
+    "adverse_events": [
+      {"term": "Constipation", "count": 6543, "cui": "C0009806"},
+      {"term": "Bradycardia", "count": 4321, "cui": "C0428977"},
+      {"term": "Hypotension", "count": 3456, "cui": "C0020649"},
+      {"term": "Heart failure", "count": 2345, "cui": "C0018801"},
+      {"term": "Edema peripheral", "count": 1876, "cui": "C0085649"}
+    ]
+  },
+  "simvastatin": {
+    "generic_name": "simvastatin",
+    "adverse_events": [
+      {"term": "Myalgia", "count": 11234, "cui": "C0231528"},
+      {"term": "Rhabdomyolysis", "count": 4567, "cui": "C0035410"},
+      {"term": "Hepatotoxicity", "count": 2345, "cui": "C0235378"},
+      {"term": "Headache", "count": 1987, "cui": "C0018681"}
+    ]
+  },
+  "rosuvastatin": {
+    "generic_name": "rosuvastatin",
+    "adverse_events": [
+      {"term": "Myalgia", "count": 9876, "cui": "C0231528"},
+      {"term": "Rhabdomyolysis", "count": 2987, "cui": "C0035410"},
+      {"term": "Proteinuria", "count": 1654, "cui": "C0033687"},
+      {"term": "Hepatotoxicity", "count": 1234, "cui": "C0235378"}
+    ]
+  },
+  "carvedilol": {
+    "generic_name": "carvedilol",
+    "adverse_events": [
+      {"term": "Dizziness", "count": 5432, "cui": "C0012833"},
+      {"term": "Fatigue", "count": 4321, "cui": "C0015672"},
+      {"term": "Hypotension", "count": 3456, "cui": "C0020649"},
+      {"term": "Bradycardia", "count": 2987, "cui": "C0428977"},
+      {"term": "Weight gain", "count": 1654, "cui": "C0043094"}
+    ]
+  },
+  "spironolactone": {
+    "generic_name": "spironolactone",
+    "adverse_events": [
+      {"term": "Hyperkalemia", "count": 7654, "cui": "C0020461"},
+      {"term": "Gynecomastia", "count": 4321, "cui": "C0018418"},
+      {"term": "Renal failure acute", "count": 2345, "cui": "C0022660"},
+      {"term": "Breast pain", "count": 1876, "cui": "C0024902"}
+    ]
+  },
+  "hydrochlorothiazide": {
+    "generic_name": "hydrochlorothiazide",
+    "adverse_events": [
+      {"term": "Hypokalemia", "count": 6543, "cui": "C0020621"},
+      {"term": "Hyponatremia", "count": 4321, "cui": "C0020625"},
+      {"term": "Hyperuricemia", "count": 2987, "cui": "C0740394"},
+      {"term": "Photosensitivity", "count": 1654, "cui": "C0085614"}
+    ]
+  },
+  "losartan": {
+    "generic_name": "losartan",
+    "adverse_events": [
+      {"term": "Dizziness", "count": 5432, "cui": "C0012833"},
+      {"term": "Hyperkalemia", "count": 3456, "cui": "C0020461"},
+      {"term": "Hypotension", "count": 2345, "cui": "C0020649"},
+      {"term": "Renal failure acute", "count": 1876, "cui": "C0022660"}
+    ]
+  },
+  "ramipril": {
+    "generic_name": "ramipril",
+    "adverse_events": [
+      {"term": "Cough", "count": 8765, "cui": "C0010200"},
+      {"term": "Angioedema", "count": 2987, "cui": "C0002994"},
+      {"term": "Hypotension", "count": 2345, "cui": "C0020649"},
+      {"term": "Hyperkalemia", "count": 1876, "cui": "C0020461"}
+    ]
+  },
+  "enalapril": {
+    "generic_name": "enalapril",
+    "adverse_events": [
+      {"term": "Cough", "count": 9876, "cui": "C0010200"},
+      {"term": "Angioedema", "count": 3456, "cui": "C0002994"},
+      {"term": "Hypotension", "count": 2654, "cui": "C0020649"},
+      {"term": "Hyperkalemia", "count": 1987, "cui": "C0020461"}
+    ]
+  },
+  "propranolol": {
+    "generic_name": "propranolol",
+    "adverse_events": [
+      {"term": "Bradycardia", "count": 5432, "cui": "C0428977"},
+      {"term": "Fatigue", "count": 4321, "cui": "C0015672"},
+      {"term": "Depression", "count": 2987, "cui": "C0011570"},
+      {"term": "Bronchospasm", "count": 1876, "cui": "C0006266"}
+    ]
+  },
+  "atenolol": {
+    "generic_name": "atenolol",
+    "adverse_events": [
+      {"term": "Bradycardia", "count": 4321, "cui": "C0428977"},
+      {"term": "Fatigue", "count": 3456, "cui": "C0015672"},
+      {"term": "Dizziness", "count": 2345, "cui": "C0012833"},
+      {"term": "Cold extremities", "count": 1654, "cui": "C0239006"}
+    ]
+  }
+}

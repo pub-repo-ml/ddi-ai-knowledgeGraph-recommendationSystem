@@ -176,20 +176,20 @@ def build_report(kg, llm, drugs, not_found, interactions, risk_level, risk_score
         report += f"<tr style='border-bottom:1px solid #E5E5EA;'><td style='padding:8px;'>{d.get('name', 'Unknown').title()}</td><td style='padding:8px;'><a href='https://go.drugbank.com/drugs/{db_id}' target='_blank'>{db_id}</a></td></tr>"
     report += "</tbody></table></details>"
     
-    # === COLLAPSIBLE: Molecular (only if data exists) ===
-    if shared_se or shared_proteins:
-        report += """
+    # === COLLAPSIBLE: Alternative Suggestions ===
+    if alternatives_map:
+        print("[REPORT] Generating alternative suggestions...")
+        alt_content = generate_llm_alternatives(llm, alternatives_map, drug_names, interactions)
+        print(f"[REPORT] Alternatives done ({len(alt_content) if alt_content else 0} chars)")
+        if alt_content:
+            report += f"""
 
 <details>
-<summary style="font-weight:600; font-size:15px; cursor:pointer; padding:12px 0;">Molecular Overlap</summary>
-"""
-        if shared_proteins:
-            prots = [f"{name} ({data['gene']})" for name, data in list(shared_proteins.items())[:3]]
-            report += f"<p><strong>Shared targets:</strong> {', '.join(prots)}</p>"
-        if shared_se:
-            ses = [f"{name}" for name, _ in list(shared_se.items())[:5]]
-            report += f"<p><strong>Overlapping side effects:</strong> {', '.join(ses)}</p>"
-        report += "</details>"
+<summary style="font-weight:600; font-size:15px; cursor:pointer; padding:12px 0;">Alternative Suggestions</summary>
+
+{alt_content}
+
+</details>"""
     
     # === COMPACT FOOTER ===
     report += f"""
