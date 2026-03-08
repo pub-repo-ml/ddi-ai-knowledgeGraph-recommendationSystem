@@ -678,14 +678,11 @@ def get_drugbank_path() -> str:
     print("  → https://go.drugbank.com/releases/latest")
     print()
     
-    # Check command line arguments first
-    if len(sys.argv) > 1:
-        path = sys.argv[1]
-        if os.path.exists(path):
-            print(f"Using DrugBank from argument: {path}")
-            return path
-        else:
-            print(f"  ✗ File not found: {path}")
+    # Check command line arguments first (for direct invocation)
+    for arg in sys.argv[1:]:
+        if not arg.startswith('-') and os.path.exists(arg):
+            print(f"Using DrugBank from argument: {arg}")
+            return arg
     
     # Check environment variable
     env_path = os.environ.get('DRUGBANK_XML')
@@ -725,7 +722,7 @@ def get_drugbank_path() -> str:
         if os.path.exists(path):
             return path
         else:
-            print(f"  ✗ File not found: {path}")
+            print(f"  [X] File not found: {path}")
             print("  Please check the path and try again.")
 
 

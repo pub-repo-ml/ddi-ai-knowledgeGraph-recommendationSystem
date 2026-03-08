@@ -59,12 +59,13 @@ def knowledge_graph_exists():
     return os.path.exists(KG_DRUGS_FILE) and os.path.getsize(KG_DRUGS_FILE) > 100
 
 
-def check_and_build_knowledge_graph(force_rebuild=False):
+def check_and_build_knowledge_graph(force_rebuild=False, drugbank_path=None):
     """
     Check if knowledge graph exists, build from DrugBank XML if not.
     
     Args:
         force_rebuild: If True, rebuild even if KG exists
+        drugbank_path: Path to DrugBank XML (if already known)
     
     Returns:
         True if KG is ready, False if user cancelled
@@ -86,9 +87,10 @@ def check_and_build_knowledge_graph(force_rebuild=False):
         build_knowledge_graph
     )
     
-    # Get DrugBank path from user
+    # Get DrugBank path from user (or use provided path)
     try:
-        drugbank_path = get_drugbank_path()
+        if not drugbank_path:
+            drugbank_path = get_drugbank_path()
     except KeyboardInterrupt:
         print("\n\nCancelled by user.")
         return False
@@ -203,6 +205,17 @@ def main():
     # Parse command line arguments
     force_rebuild = '--rebuild' in sys.argv or '-r' in sys.argv
     
+    # Get DrugBank path from command line (any arg that's not a flag)
+    drugbank_path = None
+    for arg in sys.argv[1:]:
+        if not arg.startswith('-') and (arg.endswith('.xml') or os.path.exists(arg)):
+            drugbank_path = arg
+            break
+    
+    # Also check environment variable
+    if not drugbank_path:
+        drugbank_path = os.environ.get('DRUGBANK_XML')
+    
     print("=" * 60)
     print("  DDI Risk Analysis Application")
     print("  Cardiovascular & Antithrombotic Drug Interactions")
@@ -210,7 +223,7 @@ def main():
     print()
     
     # Check/build knowledge graph
-    if not check_and_build_knowledge_graph(force_rebuild):
+    if not check_and_build_knowledge_graph(force_rebuild, drugbank_path):
         print("\n[ERROR] Cannot start application without knowledge graph.")
         print("   Please provide DrugBank XML and try again.")
         sys.exit(1)
