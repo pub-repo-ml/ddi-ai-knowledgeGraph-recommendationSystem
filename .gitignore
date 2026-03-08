@@ -92,3 +92,9 @@ ddi_cardio_or_antithrombotic_labeled*.csv
 # Keep external_data (public domain reference files are OK to share)
 !external_data/
 !external_data/**
+
+# But exclude large auto-fetched caches (will be downloaded on first run)
+external_data/ctd_cache.json
+external_data/sider_cache.json
+external_data/sider/
+external_data/ddinter_cache.json

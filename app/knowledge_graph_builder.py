@@ -6,6 +6,13 @@ Builds a cardiovascular/antithrombotic drug knowledge graph from DrugBank XML.
 This allows users to provide their own DrugBank data (respecting licensing)
 and generates the required CSV files at runtime.
 
+Data Sources:
+- DrugBank XML: User-provided (academic license required)
+- CTD: Auto-fetched (free for academic use)
+- SIDER: Auto-fetched (CC BY-NC-SA 4.0)
+- FAERS: Auto-fetched (public domain - FDA)
+- DDInter: Severity reference (CC BY-NC-SA 4.0)
+
 Filtering logic:
 - Cardiovascular: ATC code starts with "C"
 - Antithrombotic: ATC code starts with "B01"
@@ -15,6 +22,7 @@ Filtering logic:
 import os
 import sys
 import json
+import subprocess
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
@@ -69,6 +77,25 @@ class SideEffect:
     """Side effect from reference data"""
     name: str
     umls_cui: str = ""
+    frequency: str = ""
+    source: str = ""  # "sider" or "faers"
+
+
+@dataclass
+class Disease:
+    """Disease association from CTD"""
+    disease_id: str
+    name: str
+    direct_evidence: str = ""
+    inference_score: str = ""
+
+
+@dataclass
+class Pathway:
+    """Pathway association from CTD"""
+    pathway_id: str
+    name: str
+    p_value: str = ""
 
 
 # =============================================================================
@@ -102,6 +129,10 @@ class CardioKnowledgeGraphBuilder:
         self.proteins: Dict[str, Protein] = {}
         self.categories: Set[str] = set()
         self.side_effects: Dict[str, List[SideEffect]] = {}
+        self.diseases: Dict[str, Disease] = {}  # disease_id -> Disease
+        self.pathways: Dict[str, Pathway] = {}  # pathway_id -> Pathway
+        self.drug_diseases: Dict[str, List[str]] = {}  # drug_id -> [disease_ids]
+        self.drug_pathways: Dict[str, List[str]] = {}  # drug_id -> [pathway_ids]
         
         # Stats
         self.stats = {
@@ -114,12 +145,22 @@ class CardioKnowledgeGraphBuilder:
         
         # Reference data paths (shareable - included in repo)
         self.base_dir = Path(__file__).parent.parent
-        self.faers_path = self.base_dir / "external_data" / "faers_comprehensive_reports.json"
-        self.high_risk_path = self.base_dir / "external_data" / "high_risk_drug_classes_reference.json"
+        self.external_data_dir = self.base_dir / "external_data"
+        self.scripts_dir = self.base_dir / "scripts"
+        
+        # External data cache paths
+        self.faers_path = self.external_data_dir / "faers_comprehensive_reports.json"
+        self.high_risk_path = self.external_data_dir / "high_risk_drug_classes_reference.json"
+        self.ctd_cache_path = self.external_data_dir / "ctd_cache.json"
+        self.sider_cache_path = self.external_data_dir / "sider_cache.json"
+        self.ddinter_cache_path = self.external_data_dir / "ddinter_cache.json"
         
         # Loaded reference data
         self.faers_data = {}
         self.high_risk_classes = {}
+        self.ctd_data = {}
+        self.sider_data = {}
+        self.ddinter_data = {}
     
     def classify_atc(self, atc_codes: List[str]) -> Tuple[bool, bool]:
         """
@@ -135,8 +176,58 @@ class CardioKnowledgeGraphBuilder:
         return is_cardiovascular, is_antithrombotic
     
     def load_reference_data(self):
-        """Load shareable reference data files (FAERS, high-risk drug classes)"""
+        """Load shareable reference data files, auto-fetching if not cached"""
         print("Loading reference data...")
+        
+        # Ensure external_data directory exists
+        self.external_data_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Auto-fetch CTD if not cached
+        if not self.ctd_cache_path.exists():
+            self._auto_fetch_ctd()
+        
+        # Auto-fetch SIDER if not cached
+        if not self.sider_cache_path.exists():
+            self._auto_fetch_sider()
+        
+        # Auto-fetch DDInter reference if not cached
+        if not self.ddinter_cache_path.exists():
+            self._auto_fetch_ddinter()
+        
+        # Load CTD data (chemical-gene, chemical-disease, chemical-pathway)
+        if self.ctd_cache_path.exists():
+            try:
+                with open(self.ctd_cache_path, 'r') as f:
+                    self.ctd_data = json.load(f)
+                chem_gene = len(self.ctd_data.get('chemical_gene_interactions', {}))
+                chem_disease = len(self.ctd_data.get('chemical_disease_associations', {}))
+                chem_pathway = len(self.ctd_data.get('chemical_pathway_associations', {}))
+                print(f"  [OK] CTD data: {chem_gene} gene, {chem_disease} disease, {chem_pathway} pathway associations")
+            except Exception as e:
+                print(f"  [WARN] Could not load CTD data: {e}")
+        else:
+            print(f"  [WARN] CTD data not found at {self.ctd_cache_path}")
+        
+        # Load SIDER data (side effects)
+        if self.sider_cache_path.exists():
+            try:
+                with open(self.sider_cache_path, 'r') as f:
+                    self.sider_data = json.load(f)
+                drug_count = len(self.sider_data.get('drugs', {}))
+                print(f"  [OK] SIDER data: {drug_count} drugs with side effects")
+            except Exception as e:
+                print(f"  [WARN] Could not load SIDER data: {e}")
+        else:
+            print(f"  [WARN] SIDER data not found at {self.sider_cache_path}")
+        
+        # Load DDInter severity reference
+        if self.ddinter_cache_path.exists():
+            try:
+                with open(self.ddinter_cache_path, 'r') as f:
+                    self.ddinter_data = json.load(f)
+                print(f"  [OK] DDInter severity reference loaded")
+            except Exception as e:
+                print(f"  [WARN] Could not load DDInter data: {e}")
         
         # Load FAERS adverse event data (public domain - FDA)
         if self.faers_path.exists():
@@ -159,6 +250,85 @@ class CardioKnowledgeGraphBuilder:
                 print(f"  [WARN] Could not load high-risk classes: {e}")
         else:
             print(f"  [WARN] High-risk classes not found at {self.high_risk_path}")
+    
+    def _auto_fetch_ctd(self):
+        """Auto-fetch CTD data using the fetch script"""
+        print("\n  [AUTO-FETCH] CTD data not found - downloading...")
+        script_path = self.scripts_dir / "fetch_ctd_data.py"
+        
+        if not script_path.exists():
+            print(f"  [WARN] CTD fetch script not found at {script_path}")
+            return
+        
+        try:
+            # Run the fetch script non-interactively
+            result = subprocess.run(
+                [sys.executable, str(script_path)],
+                cwd=str(self.base_dir),
+                capture_output=True,
+                text=True,
+                timeout=600,  # 10 minute timeout
+                input="n\n"  # Answer 'n' to any prompts (use existing)
+            )
+            if result.returncode == 0:
+                print("  [OK] CTD data fetched successfully")
+            else:
+                print(f"  [WARN] CTD fetch failed: {result.stderr[:200]}")
+        except subprocess.TimeoutExpired:
+            print("  [WARN] CTD fetch timed out (10 minutes)")
+        except Exception as e:
+            print(f"  [WARN] CTD fetch error: {e}")
+    
+    def _auto_fetch_sider(self):
+        """Auto-fetch SIDER data using the fetch script"""
+        print("\n  [AUTO-FETCH] SIDER data not found - downloading...")
+        script_path = self.scripts_dir / "fetch_sider_data.py"
+        
+        if not script_path.exists():
+            print(f"  [WARN] SIDER fetch script not found at {script_path}")
+            return
+        
+        try:
+            result = subprocess.run(
+                [sys.executable, str(script_path)],
+                cwd=str(self.base_dir),
+                capture_output=True,
+                text=True,
+                timeout=300,  # 5 minute timeout
+                input="n\n"
+            )
+            if result.returncode == 0:
+                print("  [OK] SIDER data fetched successfully")
+            else:
+                print(f"  [WARN] SIDER fetch failed: {result.stderr[:200]}")
+        except subprocess.TimeoutExpired:
+            print("  [WARN] SIDER fetch timed out (5 minutes)")
+        except Exception as e:
+            print(f"  [WARN] SIDER fetch error: {e}")
+    
+    def _auto_fetch_ddinter(self):
+        """Auto-fetch DDInter reference using the fetch script"""
+        print("\n  [AUTO-FETCH] DDInter reference not found - building...")
+        script_path = self.scripts_dir / "fetch_ddinter_data.py"
+        
+        if not script_path.exists():
+            print(f"  [WARN] DDInter fetch script not found at {script_path}")
+            return
+        
+        try:
+            result = subprocess.run(
+                [sys.executable, str(script_path)],
+                cwd=str(self.base_dir),
+                capture_output=True,
+                text=True,
+                timeout=60
+            )
+            if result.returncode == 0:
+                print("  [OK] DDInter reference built successfully")
+            else:
+                print(f"  [WARN] DDInter build failed: {result.stderr[:200]}")
+        except Exception as e:
+            print(f"  [WARN] DDInter build error: {e}")
     
     def build_atc_lookup(self):
         """
@@ -508,27 +678,101 @@ class CardioKnowledgeGraphBuilder:
         print(f"   Proteins: {len(self.proteins):,}")
         print(f"   Categories: {len(self.categories):,}")
     
-    def enrich_with_faers(self):
-        """Add FAERS adverse event data to drugs where available"""
-        if not self.faers_data:
-            return
+    def enrich_with_external_data(self):
+        """Enrich drugs with data from SIDER, FAERS, and CTD"""
+        print("\nEnriching with external data sources...")
         
-        print(f"\nEnriching with FAERS adverse event data...")
-        matched = 0
+        sider_matched = 0
+        faers_matched = 0
+        ctd_disease_matched = 0
+        ctd_pathway_matched = 0
         
         for drug_id, drug in self.drugs.items():
             drug_name_lower = drug.name.lower()
-            if drug_name_lower in self.faers_data:
+            
+            # 1. SIDER side effects (primary source - more comprehensive)
+            if self.sider_data and 'drugs' in self.sider_data:
+                sider_drug = self.sider_data['drugs'].get(drug_name_lower)
+                if sider_drug and 'side_effects' in sider_drug:
+                    for se in sider_drug['side_effects'][:30]:  # Top 30
+                        if drug_id not in self.side_effects:
+                            self.side_effects[drug_id] = []
+                        self.side_effects[drug_id].append(SideEffect(
+                            name=se.get('side_effect', ''),
+                            umls_cui=se.get('umls_cui', ''),
+                            frequency=se.get('frequency', ''),
+                            source='sider'
+                        ))
+                    sider_matched += 1
+            
+            # 2. FAERS adverse events (supplement SIDER data)
+            if self.faers_data and drug_name_lower in self.faers_data:
                 faers_profile = self.faers_data[drug_name_lower]
-                # Store FAERS data as side effects
                 if 'adverse_events' in faers_profile:
-                    self.side_effects[drug_id] = [
-                        SideEffect(name=ae.get('term', ''), umls_cui=ae.get('cui', ''))
-                        for ae in faers_profile.get('adverse_events', [])[:20]  # Top 20
-                    ]
-                    matched += 1
+                    existing_names = set()
+                    if drug_id in self.side_effects:
+                        existing_names = {se.name.lower() for se in self.side_effects[drug_id]}
+                    
+                    for ae in faers_profile.get('adverse_events', [])[:20]:
+                        ae_name = ae.get('term', '')
+                        if ae_name.lower() not in existing_names:
+                            if drug_id not in self.side_effects:
+                                self.side_effects[drug_id] = []
+                            self.side_effects[drug_id].append(SideEffect(
+                                name=ae_name,
+                                umls_cui=ae.get('cui', ''),
+                                frequency='',
+                                source='faers'
+                            ))
+                    faers_matched += 1
+            
+            # 3. CTD disease associations
+            if self.ctd_data and 'chemical_disease_associations' in self.ctd_data:
+                ctd_diseases = self.ctd_data['chemical_disease_associations'].get(drug_name_lower, [])
+                for assoc in ctd_diseases[:10]:  # Top 10 diseases
+                    disease_id = assoc.get('disease_id', '')
+                    disease_name = assoc.get('disease', '')
+                    if disease_id and disease_name:
+                        if disease_id not in self.diseases:
+                            self.diseases[disease_id] = Disease(
+                                disease_id=disease_id,
+                                name=disease_name,
+                                direct_evidence=assoc.get('direct_evidence', ''),
+                                inference_score=assoc.get('inference_score', '')
+                            )
+                        if drug_id not in self.drug_diseases:
+                            self.drug_diseases[drug_id] = []
+                        if disease_id not in self.drug_diseases[drug_id]:
+                            self.drug_diseases[drug_id].append(disease_id)
+                            ctd_disease_matched += 1
+            
+            # 4. CTD pathway associations
+            if self.ctd_data and 'chemical_pathway_associations' in self.ctd_data:
+                ctd_pathways = self.ctd_data['chemical_pathway_associations'].get(drug_name_lower, [])
+                for assoc in ctd_pathways[:10]:  # Top 10 pathways
+                    pathway_id = assoc.get('pathway_id', '')
+                    pathway_name = assoc.get('pathway', '')
+                    if pathway_id and pathway_name:
+                        if pathway_id not in self.pathways:
+                            self.pathways[pathway_id] = Pathway(
+                                pathway_id=pathway_id,
+                                name=pathway_name,
+                                p_value=assoc.get('p_value', '')
+                            )
+                        if drug_id not in self.drug_pathways:
+                            self.drug_pathways[drug_id] = []
+                        if pathway_id not in self.drug_pathways[drug_id]:
+                            self.drug_pathways[drug_id].append(pathway_id)
+                            ctd_pathway_matched += 1
         
-        print(f"  [OK] Matched {matched:,} drugs with FAERS data")
+        print(f"  [OK] SIDER side effects: {sider_matched:,} drugs matched")
+        print(f"  [OK] FAERS adverse events: {faers_matched:,} drugs matched")
+        print(f"  [OK] CTD diseases: {len(self.diseases):,} diseases, {ctd_disease_matched:,} associations")
+        print(f"  [OK] CTD pathways: {len(self.pathways):,} pathways, {ctd_pathway_matched:,} associations")
+    
+    def enrich_with_faers(self):
+        """Legacy method - calls enrich_with_external_data for compatibility"""
+        self.enrich_with_external_data()
     
     def export_for_app(self, output_dir: str):
         """Export knowledge graph as CSV files for the DDI app"""
@@ -605,44 +849,80 @@ class CardioKnowledgeGraphBuilder:
                         count += 1
         print(f"  [OK] drug_category_edges.csv: {count:,} edges")
         
-        # Export side effects (from FAERS)
+        # Export side effects (from SIDER + FAERS)
         se_file = os.path.join(neo4j_dir, 'side_effects.csv')
         se_edge_file = os.path.join(neo4j_dir, 'drug_side_effect_edges.csv')
         
         all_side_effects = {}
         with open(se_edge_file, 'w', encoding='utf-8') as f:
-            f.write('drug_id,side_effect_name,umls_cui\n')
+            f.write('drug_id,side_effect_name,umls_cui,frequency,source\n')
             for drug_id, effects in self.side_effects.items():
                 for se in effects:
-                    f.write(f'"{drug_id}","{se.name}","{se.umls_cui}"\n')
+                    name_clean = se.name.replace('"', '""') if se.name else ""
+                    f.write(f'"{drug_id}","{name_clean}","{se.umls_cui}","{se.frequency}","{se.source}"\n')
                     all_side_effects[se.name] = se.umls_cui
         
         with open(se_file, 'w', encoding='utf-8') as f:
             f.write('name,umls_cui\n')
             for name, cui in all_side_effects.items():
-                f.write(f'"{name}","{cui}"\n')
+                name_clean = name.replace('"', '""') if name else ""
+                f.write(f'"{name_clean}","{cui}"\n')
         
         print(f"  [OK] side_effects.csv: {len(all_side_effects):,} unique side effects")
         print(f"  [OK] drug_side_effect_edges.csv: {sum(len(v) for v in self.side_effects.values()):,} edges")
         
-        # Create empty placeholder files for compatibility
-        for placeholder in ['diseases.csv', 'pathways.csv', 'drug_disease_edges.csv', 
-                           'drug_pathway_edges.csv', 'snp_effects.csv', 'snp_adverse_reactions.csv']:
+        # Export diseases (from CTD)
+        disease_file = os.path.join(neo4j_dir, 'diseases.csv')
+        with open(disease_file, 'w', encoding='utf-8') as f:
+            f.write('disease_id,name,direct_evidence,inference_score\n')
+            for disease in self.diseases.values():
+                name_clean = disease.name.replace('"', '""') if disease.name else ""
+                f.write(f'"{disease.disease_id}","{name_clean}","{disease.direct_evidence}","{disease.inference_score}"\n')
+        print(f"  [OK] diseases.csv: {len(self.diseases):,} diseases (from CTD)")
+        
+        # Export drug-disease edges
+        drug_disease_file = os.path.join(neo4j_dir, 'drug_disease_edges.csv')
+        disease_edge_count = 0
+        with open(drug_disease_file, 'w', encoding='utf-8') as f:
+            f.write('drug_id,disease_id,disease_name\n')
+            for drug_id, disease_ids in self.drug_diseases.items():
+                for disease_id in disease_ids:
+                    if disease_id in self.diseases:
+                        disease_name = self.diseases[disease_id].name.replace('"', '""')
+                        f.write(f'"{drug_id}","{disease_id}","{disease_name}"\n')
+                        disease_edge_count += 1
+        print(f"  [OK] drug_disease_edges.csv: {disease_edge_count:,} edges")
+        
+        # Export pathways (from CTD)
+        pathway_file = os.path.join(neo4j_dir, 'pathways.csv')
+        with open(pathway_file, 'w', encoding='utf-8') as f:
+            f.write('pathway_id,name,p_value\n')
+            for pathway in self.pathways.values():
+                name_clean = pathway.name.replace('"', '""') if pathway.name else ""
+                f.write(f'"{pathway.pathway_id}","{name_clean}","{pathway.p_value}"\n')
+        print(f"  [OK] pathways.csv: {len(self.pathways):,} pathways (from CTD)")
+        
+        # Export drug-pathway edges
+        drug_pathway_file = os.path.join(neo4j_dir, 'drug_pathway_edges.csv')
+        pathway_edge_count = 0
+        with open(drug_pathway_file, 'w', encoding='utf-8') as f:
+            f.write('drug_id,pathway_id,pathway_name\n')
+            for drug_id, pathway_ids in self.drug_pathways.items():
+                for pathway_id in pathway_ids:
+                    if pathway_id in self.pathways:
+                        pathway_name = self.pathways[pathway_id].name.replace('"', '""')
+                        f.write(f'"{drug_id}","{pathway_id}","{pathway_name}"\n')
+                        pathway_edge_count += 1
+        print(f"  [OK] drug_pathway_edges.csv: {pathway_edge_count:,} edges")
+        
+        # Create placeholder files for SNP data (not currently sourced)
+        for placeholder in ['snp_effects.csv', 'snp_adverse_reactions.csv']:
             placeholder_path = os.path.join(neo4j_dir, placeholder)
-            if not os.path.exists(placeholder_path):
-                with open(placeholder_path, 'w') as f:
-                    if placeholder == 'diseases.csv':
-                        f.write('disease_id,name\n')
-                    elif placeholder == 'pathways.csv':
-                        f.write('pathway_id,name\n')
-                    elif placeholder == 'drug_disease_edges.csv':
-                        f.write('drug_id,disease_id\n')
-                    elif placeholder == 'drug_pathway_edges.csv':
-                        f.write('drug_id,pathway_id\n')
-                    elif placeholder == 'snp_effects.csv':
-                        f.write('drug_id,snp_id,effect\n')
-                    elif placeholder == 'snp_adverse_reactions.csv':
-                        f.write('drug_id,snp_id,adverse_reaction\n')
+            with open(placeholder_path, 'w') as f:
+                if placeholder == 'snp_effects.csv':
+                    f.write('drug_id,snp_id,effect\n')
+                elif placeholder == 'snp_adverse_reactions.csv':
+                    f.write('drug_id,snp_id,adverse_reaction\n')
         
         # Export statistics
         stats = {
@@ -654,7 +934,15 @@ class CardioKnowledgeGraphBuilder:
             'filtered_ddis': len(self.ddis),
             'proteins': len(self.proteins),
             'categories': len(self.categories),
-            'faers_matched': len(self.side_effects),
+            'side_effects': len(all_side_effects),
+            'diseases': len(self.diseases),
+            'pathways': len(self.pathways),
+            'data_sources': {
+                'drugbank': 'User-provided (academic license)',
+                'ctd': 'Auto-fetched (free for academic use)',
+                'sider': 'Auto-fetched (CC BY-NC-SA 4.0)',
+                'faers': 'Auto-fetched (public domain - FDA)'
+            },
             'filter_criteria': 'At least one drug is cardiovascular (ATC C*) OR antithrombotic (ATC B01*)'
         }
         with open(os.path.join(output_dir, 'statistics.json'), 'w') as f:

@@ -113,7 +113,7 @@ class KnowledgeGraph:
                     self.ddi_index[(d1, d2)] = ddi
                     self.ddi_index[(d2, d1)] = ddi
         
-        # Load side effects
+        # Load side effects (from SIDER + FAERS)
         if os.path.exists(f"{base}/drug_side_effect_edges.csv"):
             df = pd.read_csv(f"{base}/drug_side_effect_edges.csv", low_memory=False)
             for _, row in df.iterrows():
@@ -123,7 +123,45 @@ class KnowledgeGraph:
                 self.side_effects[drug_id].append({
                     'name': row.get('side_effect_name', row.get('umls_name', '')),
                     'umls_cui': row.get('umls_cui', ''),
+                    'frequency': row.get('frequency', ''),
+                    'source': row.get('source', 'sider'),
                 })
+        
+        # Load diseases (from CTD)
+        self.diseases = {}
+        self.drug_diseases = {}
+        if os.path.exists(f"{base}/drug_disease_edges.csv"):
+            df = pd.read_csv(f"{base}/drug_disease_edges.csv", low_memory=False)
+            for _, row in df.iterrows():
+                drug_id = row.get('drug_id', '')
+                disease_id = row.get('disease_id', '')
+                disease_name = row.get('disease_name', '')
+                if drug_id and disease_id:
+                    if drug_id not in self.drug_diseases:
+                        self.drug_diseases[drug_id] = []
+                    self.drug_diseases[drug_id].append({
+                        'disease_id': disease_id,
+                        'name': disease_name
+                    })
+                    self.diseases[disease_id] = disease_name
+        
+        # Load pathways (from CTD)
+        self.pathways = {}
+        self.drug_pathways = {}
+        if os.path.exists(f"{base}/drug_pathway_edges.csv"):
+            df = pd.read_csv(f"{base}/drug_pathway_edges.csv", low_memory=False)
+            for _, row in df.iterrows():
+                drug_id = row.get('drug_id', '')
+                pathway_id = row.get('pathway_id', '')
+                pathway_name = row.get('pathway_name', '')
+                if drug_id and pathway_id:
+                    if drug_id not in self.drug_pathways:
+                        self.drug_pathways[drug_id] = []
+                    self.drug_pathways[drug_id].append({
+                        'pathway_id': pathway_id,
+                        'name': pathway_name
+                    })
+                    self.pathways[pathway_id] = pathway_name
         
         # Load proteins
         if os.path.exists(f"{base}/drug_protein_edges.csv"):
@@ -141,7 +179,9 @@ class KnowledgeGraph:
         self.drug_names = list(self.drugs.keys())
         
         self.loaded = True
-        return f"Loaded {len(self.drugs):,} drugs, {len(self.ddis):,} DDIs, {len(self.atc_index)} ATC groups"
+        disease_count = len(self.diseases) if hasattr(self, 'diseases') else 0
+        pathway_count = len(self.pathways) if hasattr(self, 'pathways') else 0
+        return f"Loaded {len(self.drugs):,} drugs, {len(self.ddis):,} DDIs, {disease_count} diseases, {pathway_count} pathways, {len(self.atc_index)} ATC groups"
     
     def parse_drug_input(self, raw_input):
         """Parse drug input with various separators: +, comma, newline, 'and'"""

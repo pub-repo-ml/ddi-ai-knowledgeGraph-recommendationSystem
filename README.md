@@ -64,12 +64,16 @@ Visit: **http://localhost:7860**
 
 This repository respects data licensing by **not redistributing licensed datasets**:
 
-| Data Source | License | Included | Notes |
-|-------------|---------|----------|-------|
-| DrugBank XML | Academic License | No | User provides at runtime |
-| Knowledge Graph | Derived from DrugBank | No | Built at runtime |
-| FAERS Data | Public Domain (FDA) | Yes | Included |
-| High-Risk Classes | Public Domain | Yes | Included |
+| Data Source | License | Included | Auto-Fetch | Notes |
+|-------------|---------|----------|------------|-------|
+| DrugBank XML | Academic License | No | No | User provides at runtime |
+| CTD | Free for Academic | No | Yes | Chemical-disease-pathway data |
+| SIDER | CC BY-NC-SA 4.0 | No | Yes | Side effect database |
+| FAERS | Public Domain (FDA) | Yes | Yes | Adverse event reports |
+| DDInter | CC BY-NC-SA 4.0 | No | Yes | Severity reference |
+| High-Risk Classes | Public Domain | Yes | N/A | Included |
+
+**Auto-Fetch:** CTD, SIDER, FAERS, and DDInter data are automatically downloaded and cached on first run. Only DrugBank requires manual download.
 
 **Why?** DrugBank's license prohibits redistribution. Each user must obtain their own copy.
 
@@ -129,8 +133,17 @@ App-DDIRecommendation/
 │   ├── llm_service.py            # Ollama LLM client
 │   ├── analysis.py               # Drug analysis
 │   └── ui.py                     # Gradio interface
-├── external_data/                # Public domain data (included)
-│   ├── faers_comprehensive_reports.json
+├── scripts/                      # Data fetching scripts
+│   ├── fetch_ctd_data.py         # CTD chemical-disease-pathway data
+│   ├── fetch_sider_data.py       # SIDER side effects
+│   ├── fetch_faers_data.py       # FAERS adverse events
+│   ├── fetch_ddinter_data.py     # DDInter severity reference
+│   └── build_high_risk_reference.py # High-risk drug classes
+├── external_data/                # Auto-fetched data (cached after first run)
+│   ├── ctd_cache.json            # CTD data (auto-fetched)
+│   ├── sider_cache.json          # SIDER data (auto-fetched)
+│   ├── faers_comprehensive_reports.json # FAERS data
+│   ├── ddinter_cache.json        # DDInter reference (auto-fetched)
 │   └── high_risk_drug_classes_reference.json
 ├── knowledge_graph_fact_based/   # Generated at runtime (not in repo)
 └── data/                         # User provides DrugBank XML here
@@ -181,6 +194,9 @@ Code: Research/Educational use
 
 Data licensing:
 - DrugBank - Academic license required (free for academic use)
+- CTD - Free for academic/non-commercial use
+- SIDER - CC BY-NC-SA 4.0
+- DDInter - CC BY-NC-SA 4.0
 - FAERS - Public Domain
 
 See [DATA_SOURCES.md](DATA_SOURCES.md) for details.
